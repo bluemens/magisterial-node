@@ -28,6 +28,7 @@ export type { PlayerSearchParams, ScopeParams, SwimTimesParams } from "./resourc
 export type {
   TeamListParams,
   RosterParams,
+  TeamCoachesParams,
   TeamPostseasonParams,
   TeamRankingsParams,
   TeamSeasonScopeParams,
@@ -45,6 +46,8 @@ export type { MovementListParams, MovementChangesParams } from "./resources/move
 export type { CoachChangesParams } from "./resources/coaches.js";
 export type { ExportCreateParams, ExportPollOptions } from "./resources/exports.js";
 export type { SchoolListParams } from "./resources/schools.js";
+export type { HighSchoolListParams } from "./resources/high_schools.js";
+export type { TransferListParams } from "./resources/transfers.js";
 export type {
   CommitmentListParams,
   CommitmentChangesParams,

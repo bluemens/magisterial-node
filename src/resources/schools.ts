@@ -5,6 +5,12 @@ import { Page, pageFromRaw } from "../pagination.js";
 import type { SchoolDetail, SchoolPage, SchoolSummary, SchoolDiscoveryRequest, SchoolDiscoveryResponse } from "../types.js";
 
 export interface SchoolListParams {
+  /** School ids. Comma-separated for any of. */
+  id?: number | string;
+  /** School slugs. Comma-separated for any of. */
+  slug?: string;
+  /** Athletics site domain, e.g. 'athletics.cmu.edu'. Comma-separated for any of. */
+  athleticsDomain?: string;
   /** Case-insensitive name contains. */
   q?: string;
   /** US state, DC or territory (USPS) or Canadian province code. Comma-separated for any of. */
@@ -33,6 +39,14 @@ export interface SchoolListParams {
   undergradEnrollmentMax?: number;
   /** Only schools with a program in this region, e.g. 'NJCAA Region IV'. */
   region?: string;
+  /** Only schools that field this sport, e.g. 'soccer'. Comma-separated for any of. */
+  sport?: string;
+  /** 'men' or 'women': the side of `sport` (or of any sport) the school must field. */
+  gender?: string;
+  /** Only schools with a program in these divisions, e.g. 'D3' or 'D2,D3'. */
+  division?: string;
+  /** Only schools with a program in this conference (full name or abbreviation). */
+  conference?: string;
   limit?: number;
   cursor?: string;
 }
@@ -44,12 +58,17 @@ export class Schools {
    * matched and each school's College Scorecard `profile` (admissions,
    * SAT/ACT ranges, enrollment, tuition, net price, outcomes; null where no
    * federal profile is held). Cross-division and cross-sport; no scope
-   * parameters. Look a school up by `ipedsUnitid` to map your own records
-   * onto ours, then fetch its programs with `schools.get(schoolId)`. */
+   * parameters required. Look a school up by `ipedsUnitid`, `id`, `slug` or
+   * `athleticsDomain` to map your own records onto ours, then fetch its
+   * programs with `schools.get(schoolId)`. `sport`, `gender`, `division` and
+   * `conference` keep the schools that field a matching program. */
   async list(params: SchoolListParams = {}): Promise<Page<SchoolSummary>> {
     const fetch = async (query: SchoolListParams): Promise<Page<SchoolSummary>> => {
       const raw = await this.client.request<SchoolPage>("GET", "/v1/schools", {
         query: {
+          id: query.id,
+          slug: query.slug,
+          athletics_domain: query.athleticsDomain,
           q: query.q,
           state: query.state,
           state_not: query.stateNot,
@@ -64,6 +83,10 @@ export class Schools {
           undergrad_enrollment_min: query.undergradEnrollmentMin,
           undergrad_enrollment_max: query.undergradEnrollmentMax,
           region: query.region,
+          sport: query.sport,
+          gender: query.gender,
+          division: query.division,
+          conference: query.conference,
           limit: query.limit,
           cursor: query.cursor,
         },

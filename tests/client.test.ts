@@ -1136,8 +1136,8 @@ describe("0.7.0 endpoints", () => {
     expect(calls).toBe(1);
   });
 
-  it("reports the 0.11.0 version", () => {
-    expect(VERSION).toBe("0.11.0");
+  it("reports the 0.12.0 version", () => {
+    expect(VERSION).toBe("0.12.0");
   });
 
   it("posts an athlete's answers to recruit fit (0.10.0)", async () => {
@@ -1360,5 +1360,147 @@ describe("0.11.0 endpoints", () => {
     const page = await client.movements.list({ kind: "coach" });
     expect(page.data[0].coach_id).toBe(70);
     expect(page.data[0].counterpart?.coach_id).toBe(80);
+  });
+});
+
+describe("0.12.0 endpoints", () => {
+  const HIGH_SCHOOL = {
+    id: 51,
+    nces_id: "390437603297",
+    name: "Upper Arlington High School",
+    city: "Upper Arlington",
+    state: "OH",
+    country: "US",
+    control: "public",
+    registry: "nces_ccd",
+    status: "open",
+  };
+  const TRANSFER = {
+    id: 9001,
+    person_id: 77,
+    sport_path: "womens-volleyball",
+    from_team_id: 10,
+    from_division: "D2",
+    to_team_id: 20,
+    to_division: "D1",
+    first_season_to: "2026",
+    created_at: "2026-12-05T21:14:03.481207Z",
+  };
+
+  it("lists high schools and follows the cursor", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const { client } = makeClient((url, init) => {
+      const parsed = new URL(url);
+      expect(init.method).toBe("GET");
+      expect(parsed.pathname).toBe("/v1/high-schools");
+      const query = Object.fromEntries(parsed.searchParams.entries());
+      queries.push(query);
+      return query.cursor
+        ? json(200, { data: [{ ...HIGH_SCHOOL, id: 52 }], next_cursor: null, has_more: false })
+        : json(200, { data: [HIGH_SCHOOL], next_cursor: "c2", has_more: true });
+    });
+
+    const page = await client.highSchools.list({ q: "arlington", state: "OH,MI", limit: 1 });
+    expect(page.data[0].nces_id).toBe("390437603297");
+    const ids: number[] = [];
+    for await (const school of page) ids.push(school.id);
+    expect(ids).toEqual([51, 52]);
+    expect(queries).toEqual([
+      { q: "arlington", state: "OH,MI", limit: "1" },
+      { q: "arlington", state: "OH,MI", limit: "1", cursor: "c2" },
+    ]);
+  });
+
+  it("gets one high school by id", async () => {
+    const { client } = makeClient((url) => {
+      const parsed = new URL(url);
+      expect(parsed.pathname).toBe("/v1/high-schools/51");
+      expect(parsed.search).toBe("");
+      return json(200, HIGH_SCHOOL);
+    });
+    const school = await client.highSchools.get(51);
+    expect(school.state).toBe("OH");
+  });
+
+  it("lists transfers with a Date `since`", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const { client } = makeClient((url) => {
+      const parsed = new URL(url);
+      expect(parsed.pathname).toBe("/v1/transfers");
+      queries.push(Object.fromEntries(parsed.searchParams.entries()));
+      return json(200, { data: [TRANSFER], next_cursor: null, has_more: false });
+    });
+    const page = await client.transfers.list({
+      sport_path: "womens-volleyball",
+      division: "D1,D2",
+      since: new Date("2026-12-01T08:30:00Z"),
+    });
+    expect(queries[0]).toEqual({
+      sport_path: "womens-volleyball",
+      division: "D1,D2",
+      since: "2026-12-01T08:30:00.000Z",
+    });
+    expect(page.data[0].from_division).toBe("D2");
+    expect(page.data[0].person_id).toBe(77);
+  });
+
+  it("sends portal `until` as ISO and the new filters as given", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const { client } = makeClient((url) => {
+      queries.push(Object.fromEntries(new URL(url).searchParams.entries()));
+      return json(200, { data: [], next_cursor: null, has_more: false });
+    });
+    await client.portal.list({
+      sport: "soccer",
+      division: "D1",
+      until: new Date("2026-12-06T00:00:00Z"),
+      is_grad_transfer: true,
+      sort_by: "initiated_date",
+    });
+    expect(queries[0]).toEqual({
+      sport: "soccer",
+      division: "D1",
+      until: "2026-12-06T00:00:00.000Z",
+      is_grad_transfer: "true",
+      sort_by: "initiated_date",
+    });
+  });
+
+  it("maps camelCase school and movement filters to their wire names", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const { client } = makeClient((url) => {
+      queries.push(Object.fromEntries(new URL(url).searchParams.entries()));
+      return json(200, { data: [], next_cursor: null, has_more: false });
+    });
+    await client.schools.list({ athleticsDomain: "athletics.cmu.edu", sport: "soccer", division: "D3" });
+    await client.movements.list({ eventType: "coach_added", teamId: "5,6", resolutionStatus: "new_hire" });
+    expect(queries).toEqual([
+      { athletics_domain: "athletics.cmu.edu", sport: "soccer", division: "D3" },
+      { event_type: "coach_added", team_id: "5,6", resolution_status: "new_hire" },
+    ]);
+  });
+
+  it("sends every player search filter in the body", async () => {
+    const bodies: unknown[] = [];
+    const { client } = makeClient((_url, init) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return json(200, { data: [], next_cursor: null, has_more: false });
+    });
+    await client.players.search({
+      sport: "soccer",
+      division: "D3",
+      name: "Jack Hobday",
+      position_not: ["GK"],
+      near: { latitude: 41.5, longitude: -81.6, miles: 50 },
+      stats: { g: { min: 10 }, gaa: { max: 1.2 } },
+    });
+    expect(bodies[0]).toEqual({
+      sport: "soccer",
+      division: "D3",
+      name: "Jack Hobday",
+      position_not: ["GK"],
+      near: { latitude: 41.5, longitude: -81.6, miles: 50 },
+      stats: { g: { min: 10 }, gaa: { max: 1.2 } },
+    });
   });
 });

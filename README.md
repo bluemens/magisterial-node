@@ -235,6 +235,32 @@ const usPrograms = await client.teams.list({
 `state_not` (teams also `city`); `schools.list` and `movements.list` take the
 same as `country`, `countryNot`, `state`, `stateNot` (schools also `city`).
 
+## High schools and transfers
+
+`client.highSchools` is the secondary-school registry behind `secondary_school`
+on players and commitments (NCES public and private schools, and Statistics
+Canada), closed schools included. Map your records onto it by NCES id, then find
+the school's athletes:
+
+```ts
+const [hs] = (await client.highSchools.list({ nces_id: "390437603297" })).data;
+const alumni = await client.players.search({
+  sport: "soccer", division: "D1,D2,D3", high_school_id: [hs.id],
+});
+const commits = await client.commitments.list({ high_school_nces_id: hs.nces_id ?? undefined });
+```
+
+`client.transfers.list()` is every recorded school change across the platform,
+newest first, with both schools named. A transfer is not edited once recorded, so
+poll it with `since` (the newest `created_at` you hold) and drop ids you already
+have:
+
+```ts
+const moves = await client.transfers.list({
+  sport_path: "womens-volleyball", division: "D1", since: lastSeen,
+});
+```
+
 ## Types
 
 All request/response types live in the `types` export and are generated from the
@@ -246,6 +272,10 @@ import { types } from "magisterial";
 
 const entry: types.PortalEntry = ...;
 ```
+
+`tests/spec-coverage.test.ts` holds the methods to the same spec: every operation
+has a method, every query parameter and body field is a key of its params type
+(`npm run typecheck`), and every one reaches the request.
 
 ## License
 

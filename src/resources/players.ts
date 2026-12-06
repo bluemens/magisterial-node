@@ -3,6 +3,8 @@
 import type { Magisterial } from "../client.js";
 import { Page, pageFromRaw, type RawPage } from "../pagination.js";
 import type {
+  NearPoint,
+  NumberRange,
   PlayerDetailOf,
   PlayerSearchPage,
   PlayerSeasonsResponseOf,
@@ -11,23 +13,92 @@ import type {
   SwimTimesPage,
 } from "../types.js";
 
+/** One value, an array of values, or a comma-separated string (any of). */
+type OneOrMany = string | string[];
+
+/** The POST /v1/players/search body. Every `*_not` field excludes its values
+ * (players with no value for the field are left out too). */
 export interface PlayerSearchParams<S extends string = string> {
   sport: S;
   division: string;
   gender?: string;
-  team_name?: string | string[];
+  /** Every word must appear in the name, in any order, ignoring case, accents
+   * and punctuation. A name that matches nobody falls back to close spellings. */
+  name?: string;
+  /** Only these player ids. */
+  player_id?: number[];
   /** Whole school name(s), including punctuation commas. Retain resolved IDs. */
-  school?: string | string[];
+  school?: OneOrMany;
   school_id?: number[];
   team_id?: number[];
-  high_school_id?: number[];
-  high_school_nces_id?: string | string[];
-  conference?: string;
-  position?: string;
-  class_year?: string;
+  team_name?: OneOrMany;
+  team_name_not?: OneOrMany;
+  conference?: OneOrMany;
+  conference_not?: OneOrMany;
+  /** The team's region, e.g. 'NJCAA Region IV' (NJCAA and NCCAA teams). */
+  region?: OneOrMany;
+  region_not?: OneOrMany;
+  position?: OneOrMany;
+  position_not?: OneOrMany;
+  class_year?: OneOrMany;
+  class_year_not?: OneOrMany;
+  /** The season's class reading: 'FR', 'SO', 'JR', 'SR' or 'GR'. */
+  class_level?: OneOrMany;
+  class_level_not?: OneOrMany;
+  /** true: the class carries a published redshirt marker; false: a readable
+   * class without one. */
+  class_redshirt?: boolean;
+  height_inches_min?: number;
+  height_inches_max?: number;
   hometown?: string;
-  major?: string;
-  season?: string;
+  /** Only players whose hometown is within `miles` of this point. */
+  near?: NearPoint;
+  /** Home state or province, as a name or a postal code ('Ohio' or 'OH'). */
+  home_state?: OneOrMany;
+  home_state_not?: OneOrMany;
+  home_country?: OneOrMany;
+  home_country_not?: OneOrMany;
+  /** High school, exact, as the source printed it. */
+  high_school?: OneOrMany;
+  high_school_nces_id?: OneOrMany;
+  /** Our high-school ids (`client.highSchools.list()`). */
+  high_school_id?: number[];
+  /** 'high_school', 'college', 'club', 'homeschool', 'not_a_school' or 'unresolved'. */
+  high_school_kind?: OneOrMany;
+  /** One value is a contains match, an array is exact any-of. */
+  major?: OneOrMany;
+  /** One value is a contains match, an array is exact any-of. */
+  minor?: OneOrMany;
+  /** Jersey number as published, e.g. '7' or '00'. */
+  jersey_number?: OneOrMany;
+  /** Baseball and softball: 'L', 'R' or 'S'. */
+  bats?: OneOrMany;
+  /** Baseball and softball: 'L' or 'R'. */
+  throws?: OneOrMany;
+  season?: OneOrMany;
+  /** Season-stat ranges keyed by the sport's stat field from
+   * `reference.filterCatalog()`, e.g. { g: { min: 10 }, gaa: { max: 1.2 } }.
+   * Bounds are inclusive. */
+  stats?: Record<string, NumberRange>;
+  /** Track & field event code(s), e.g. '400m'; results rank by best mark. */
+  track_event?: OneOrMany;
+  /** Track & field best-mark ranges per event code, in the event's unit. */
+  track_marks?: Record<string, NumberRange>;
+  /** 'indoor', 'outdoor' or 'xc'. */
+  track_discipline?: OneOrMany;
+  /** The academic year's end year ('2027' is 2026-27). */
+  track_season?: OneOrMany;
+  /** 'swimmer' or 'diver'. */
+  swim_discipline?: OneOrMany;
+  /** sprint_free, mid_free, distance_free, back, breast, fly, im or diving. */
+  swim_event_group?: OneOrMany;
+  /** Diving board(s): 1m, 3m, platform. */
+  swim_board?: OneOrMany;
+  /** Event code(s), e.g. 'SCY-100-FR'; results rank by best time or score. */
+  swim_event?: OneOrMany;
+  /** Best-mark ranges per event code (seconds for a swim, points for a dive);
+   * needs the event in `swim_event`. */
+  swim_marks?: Record<string, NumberRange>;
   sort_by?: string;
   sort_order?: "ascending" | "descending";
   limit?: number;
