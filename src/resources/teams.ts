@@ -23,6 +23,10 @@ export interface TeamListParams extends ScopeParams {
   name?: string;
   q?: string;
   conference?: string;
+  /** Exclude these conferences (comma-separated). */
+  conference_not?: string;
+  /** 'Public', 'Private nonprofit' or 'Private for-profit'. Comma-separated for any of. */
+  control?: string;
   /** Filter to the school with this federal IPEDS UNITID. */
   ipeds_unitid?: number;
   /** An association's region, e.g. 'NJCAA Region IV'. */
@@ -66,8 +70,44 @@ export interface RosterParams extends ScopeParams {
   seasons_remaining_min?: number;
   /** 'high', 'medium' or 'low' (`eligibility.confidence`). */
   eligibility_confidence?: string;
+  /** Case-insensitive player name contains. */
+  q?: string;
+  /** Position as the filter catalog lists it; matches every roster spelling.
+   * Comma-separated for any of. */
+  position?: string;
+  position_not?: string;
+  /** 'Freshman', 'Sophomore', 'Junior' or 'Senior / Graduate'. Comma-separated for any of. */
+  class_year?: string;
+  class_year_not?: string;
+  /** Jersey number as published, e.g. '7' or '00'. */
+  jersey_number?: string;
+  /** Home state or province, as a name or a postal code ('Ohio' or 'OH'). */
+  home_state?: string;
+  home_country?: string;
+  /** true: only athletes who claimed their profile; false: only unclaimed. */
+  is_verified?: boolean;
+  /** 'roster' or 'box_score'. Comma-separated for any of. */
+  membership_source?: string;
   limit?: number;
   cursor?: string;
+}
+
+export interface TeamCoachesParams extends ScopeParams {
+  /** Defaults to the most recent season on record. */
+  season?: string;
+  /** Case-insensitive coach name contains. */
+  q?: string;
+  /** Case-insensitive title contains, e.g. 'assistant' or 'goalkeeper'. */
+  role?: string;
+  /** true: head coaches only; false: the rest of the staff. */
+  is_head_coach?: boolean;
+  /** Comma-separated staff kinds: coach, program_staff, support_staff,
+   * not_staff, unclassified, unknown. 'coach' returns coaches only; without
+   * it the whole staff page comes back. */
+  staff_category?: string;
+  /** Enterprise: the player id of a managed athlete who has authorized your
+   * account (see `coaches()`). */
+  on_behalf_of?: number;
 }
 
 /** Scope for the team-season endpoints: `division` is optional and defaults
@@ -129,10 +169,7 @@ export class Teams {
    * managed athlete who has authorized your account — contact fields are
    * then evaluated against that athlete's verified claim, audited, and
    * billed at the delegated coach-contact rate. */
-  coaches(
-    teamId: number,
-    params: ScopeParams & { season?: string; on_behalf_of?: number },
-  ): Promise<TeamCoachesResponse> {
+  coaches(teamId: number, params: TeamCoachesParams): Promise<TeamCoachesResponse> {
     return this.client.get(`/v1/teams/${teamId}/coaches`, { ...params });
   }
 

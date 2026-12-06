@@ -32,6 +32,32 @@ export interface MovementListParams {
   state?: string;
   /** Exclude these states or provinces (comma-separated). */
   stateNot?: string;
+  /** player_added | player_removed | coach_added | coach_removed |
+   * title_changed (the resolved and observed tiers also carry
+   * roster_rollover and attrs_changed). Comma-separated for any of. */
+  eventType?: string;
+  /** Sport, e.g. 'soccer': both genders unless `gender` is given. */
+  sport?: string;
+  /** 'men' or 'women'. */
+  gender?: string;
+  /** Division of the team, e.g. 'D3' or 'D1,D2'. */
+  division?: string;
+  /** Season the movement belongs to, e.g. '2026'. */
+  season?: string;
+  /** Team ids. Comma-separated for any of. */
+  teamId?: number | string;
+  /** School ids: every program of the school, across sports. */
+  schoolId?: number | string;
+  /** Federal IPEDS UNITID of the school. */
+  ipedsUnitid?: number;
+  /** Conference of the team (full name or abbreviation). */
+  conference?: string;
+  /** Exclude these conferences (comma-separated). */
+  conferenceNot?: string;
+  /** Resolver outcome, e.g. 'linked_transfer' or 'new_hire'. */
+  resolutionStatus?: string;
+  /** ISO datetime; only movements at/before this time (same clock as `since`). */
+  until?: string;
   limit?: number;
   cursor?: string;
 }
@@ -78,6 +104,18 @@ export class Movements {
             country_not: query.countryNot,
             state: query.state,
             state_not: query.stateNot,
+            event_type: query.eventType,
+            sport: query.sport,
+            gender: query.gender,
+            division: query.division,
+            season: query.season,
+            team_id: query.teamId,
+            school_id: query.schoolId,
+            ipeds_unitid: query.ipedsUnitid,
+            conference: query.conference,
+            conference_not: query.conferenceNot,
+            resolution_status: query.resolutionStatus,
+            until: query.until,
             limit: query.limit,
             cursor: query.cursor,
           },

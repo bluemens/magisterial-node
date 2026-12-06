@@ -107,6 +107,12 @@ export type RecordCounts = Schemas["RecordCounts"];
 
 export type TransferRecord = Schemas["TransferRecord"];
 export type TransferListResponse = Schemas["TransferListResponse"];
+// GET /v1/transfers: every recorded school change, both schools named.
+export type TransferFeedRecord = Schemas["TransferFeedRecord"];
+export type TransferPage = Schemas["TransferPage"];
+// GET /v1/high-schools: the secondary-school registry.
+export type HighSchool = Schemas["HighSchool"];
+export type HighSchoolPage = Schemas["HighSchoolPage"];
 
 export type MovementSubject = Schemas["MovementSubject"];
 export type MovementCounterpart = Schemas["MovementCounterpart"];

@@ -15,6 +15,7 @@ import { Commitments } from "./resources/commitments.js";
 import { Exports } from "./resources/exports.js";
 import { Games } from "./resources/games.js";
 import { Golf } from "./resources/golf.js";
+import { HighSchools } from "./resources/high_schools.js";
 import { Movements } from "./resources/movements.js";
 import { Persons } from "./resources/persons.js";
 import { Players } from "./resources/players.js";
@@ -28,6 +29,7 @@ import { Schools } from "./resources/schools.js";
 import { Swim } from "./resources/swim.js";
 import { Teams } from "./resources/teams.js";
 import { Tennis } from "./resources/tennis.js";
+import { Transfers } from "./resources/transfers.js";
 import { VERSION } from "./version.js";
 
 export interface ClientOptions {
@@ -84,6 +86,8 @@ export class Magisterial {
   readonly swim: Swim;
   readonly tennis: Tennis;
   readonly sandbox: Sandbox;
+  readonly highSchools: HighSchools;
+  readonly transfers: Transfers;
 
   #apiKey: string;
   #fetch: typeof globalThis.fetch;
@@ -126,6 +130,8 @@ export class Magisterial {
     this.swim = new Swim(this);
     this.tennis = new Tennis(this);
     this.sandbox = new Sandbox(this);
+    this.highSchools = new HighSchools(this);
+    this.transfers = new Transfers(this);
   }
 
   /** Perform a request and return decoded JSON, retrying 429/5xx and network

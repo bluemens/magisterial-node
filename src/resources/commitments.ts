@@ -47,6 +47,9 @@ export interface CommitmentListParams {
   country_not?: string;
   /** The athlete's home state, two-letter codes. */
   home_state?: string;
+  /** The athlete's high school by NCES id (12-digit NCESSCH or private-school
+   * PPIN; `athlete.secondary_school.nces_id`). */
+  high_school_nces_id?: string;
   /** Only commitments this source lists (see `commitments.sources()`). */
   source?: string;
   /** The athletes' person ids: every commitment each has made. */
