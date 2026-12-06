@@ -24,8 +24,14 @@ export interface ExportCreateParams {
   season?: string;
   /** Conference filter (players/teams/coaches). */
   conference?: string;
+  /** Region filter (players/teams/coaches), e.g. 'NJCAA Region IV': the
+   * team's region in its newest season. */
+  region?: string;
   /** School country filter (players/teams/coaches), such as "US". */
   country?: string;
+  /** School filter (players/teams/coaches): comma-separated school ids
+   * (`school.id` on teams.list), up to 1,000. Every row carries `school_id`. */
+  school_id?: string;
   /** Program status filter (players/teams/coaches). */
   status?: "active" | "discontinued" | "all";
   /** Comma-separated staff categories (coaches only). */

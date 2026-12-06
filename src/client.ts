@@ -10,6 +10,7 @@ import {
 } from "./error.js";
 import { Alerts } from "./resources/alerts.js";
 import { Athletes } from "./resources/athletes.js";
+import { Coaches } from "./resources/coaches.js";
 import { Commitments } from "./resources/commitments.js";
 import { Exports } from "./resources/exports.js";
 import { Games } from "./resources/games.js";
@@ -66,6 +67,7 @@ export class Magisterial {
   readonly reference: Reference;
   readonly players: Players;
   readonly teams: Teams;
+  readonly coaches: Coaches;
   readonly persons: Persons;
   readonly movements: Movements;
   readonly games: Games;
@@ -107,6 +109,7 @@ export class Magisterial {
     this.reference = new Reference(this);
     this.players = new Players(this);
     this.teams = new Teams(this);
+    this.coaches = new Coaches(this);
     this.persons = new Persons(this);
     this.movements = new Movements(this);
     this.games = new Games(this);

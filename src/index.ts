@@ -4,6 +4,7 @@
 export { Magisterial } from "./client.js";
 export type { ClientOptions, RequestOptions } from "./client.js";
 export { Page } from "./pagination.js";
+export { CoachChangesPage } from "./resources/coaches.js";
 export {
   MagisterialError,
   APIConnectionError,
@@ -41,6 +42,7 @@ export type { QueryCreateParams, PollOptions } from "./resources/query.js";
 export type { AlertCreateParams } from "./resources/alerts.js";
 export type { GameListParams } from "./resources/games.js";
 export type { MovementListParams, MovementChangesParams } from "./resources/movements.js";
+export type { CoachChangesParams } from "./resources/coaches.js";
 export type { ExportCreateParams, ExportPollOptions } from "./resources/exports.js";
 export type { SchoolListParams } from "./resources/schools.js";
 export type {

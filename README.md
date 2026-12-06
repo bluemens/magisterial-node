@@ -192,6 +192,32 @@ schools, use `kind: "high_school"` and an optional state or city, then pass the
 returned `high_school_id` or NCES ID to player search. Name-based player and team
 searches return evidence on `page.schoolResolutions`.
 
+## Keeping a coach directory in sync
+
+`client.coaches.changes()` is the coaching staffs of a sport and division
+scope as a change log: one entry per program, with the program (`team`, its
+`school` and `status`) and its current `staff`. Read every page for the
+initial load, then poll with the last page's `checkpoint` as `since`:
+
+```ts
+let checkpoint: string | undefined; // stored between runs
+const first = await client.coaches.changes({ sport: "soccer", division: "D1,D2,D3", since: checkpoint });
+for await (const page of first.pages()) { // follows the cursor
+  for (const entry of page.data) {
+    if (entry.team.status === "discontinued") directory.removeProgram(entry.team.id);
+    else directory.replaceStaff(entry.team.id, entry.staff);
+  }
+  checkpoint = page.checkpoint ?? checkpoint; // save the last page's
+}
+```
+
+`since` is inclusive, so the entry carrying the checkpoint can come back once
+more; never pass your own clock. A teams or coaches export records
+`changes_checkpoint` on its job: start polling from it and the feed picks up
+where the file ends. Exports also take `school_id` (and carry it on every
+row), and `teams.roster()` / `teams.coaches()` report the program's status
+(`page.programStatus`, `program_status`).
+
 ## Listing by place
 
 Every school carries `country` (`US`, territories included, or `CA`), `state`

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import Magisterial, {
   AuthenticationError,
   BillingError,
+  CoachChangesPage,
   InternalServerError,
   MagisterialError,
   NotFoundError,
@@ -1181,4 +1182,183 @@ it("discovers a school and retains its program ID and evidence in player search"
     ...scope, school: [name], team_id: discovery.selected?.in_scope_team_ids,
   });
   expect(page.schoolResolutions[0].selected).toEqual(selected);
+});
+
+describe("0.11.0 endpoints", () => {
+  const CHECKPOINT = "2026-12-06T00:12:45.918311Z";
+  const entry = (teamId: number, status = "active", staff?: unknown[]) => ({
+    team: {
+      id: teamId,
+      name: `Team ${teamId}`,
+      status,
+      school: { id: 100 + teamId, name: `School ${teamId}` },
+    },
+    season: "2026",
+    coverage: "held",
+    changed_at: "2026-12-05T21:14:03.481207Z",
+    freshness: { changed_at: "2026-12-05T21:14:03.481207Z" },
+    staff: staff ?? [{ id: teamId * 10, name: "Sam Blake", is_head_coach: true }],
+  });
+
+  function changesClient(queries: Array<Record<string, string>>) {
+    return makeClient((url, init) => {
+      const parsed = new URL(url);
+      expect(init.method).toBe("GET");
+      expect(parsed.pathname).toBe("/v1/coaches/changes");
+      const query = Object.fromEntries(parsed.searchParams.entries());
+      queries.push(query);
+      const common = {
+        checkpoint: CHECKPOINT,
+        contacts_included: false,
+        contacts_unavailable_reason: "plan_required",
+      };
+      if (!query.cursor) {
+        return json(200, {
+          ...common,
+          data: [entry(1), entry(2, "discontinued", [])],
+          next_cursor: "c2",
+          has_more: true,
+        });
+      }
+      return json(200, { ...common, data: [entry(3)], next_cursor: null, has_more: false });
+    }).client;
+  }
+
+  it("reads the coach change feed, following the cursor page by page", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const client = changesClient(queries);
+    const page = await client.coaches.changes({
+      sport: "soccer",
+      division: "D1,NAIA",
+      gender: "women",
+      school_id: "101,102,103",
+      country: "US",
+      state: "PA",
+      staff_category: "coach",
+      limit: 2,
+    });
+
+    expect(page).toBeInstanceOf(CoachChangesPage);
+    expect(page.hasMore).toBe(true);
+    expect(page.checkpoint).toBe(CHECKPOINT);
+    expect(page.contactsIncluded).toBe(false);
+    expect(page.contactsUnavailableReason).toBe("plan_required");
+    expect(page.data[1].team.status).toBe("discontinued");
+    expect(page.data[1].staff).toEqual([]);
+    expect(page.data[0].team.school?.id).toBe(101);
+
+    const pages: CoachChangesPage[] = [];
+    for await (const p of page.pages()) pages.push(p);
+    expect(pages).toHaveLength(2);
+    expect(pages.every((p) => p instanceof CoachChangesPage)).toBe(true);
+    expect(pages.flatMap((p) => p.data.map((e) => e.team.id))).toEqual([1, 2, 3]);
+    expect(pages[pages.length - 1].checkpoint).toBe(CHECKPOINT);
+
+    const scope = {
+      sport: "soccer",
+      division: "D1,NAIA",
+      gender: "women",
+      school_id: "101,102,103",
+      country: "US",
+      state: "PA",
+      staff_category: "coach",
+      limit: "2",
+    };
+    expect(queries).toEqual([scope, { ...scope, cursor: "c2" }]);
+  });
+
+  it("walks every entry with for await and polls from the checkpoint", async () => {
+    const queries: Array<Record<string, string>> = [];
+    const client = changesClient(queries);
+    const page = await client.coaches.changes({ sport: "soccer", division: "D1" });
+    const ids: Array<number | null | undefined> = [];
+    for await (const e of page) ids.push(e.team.id);
+    expect(ids).toEqual([1, 2, 3]);
+
+    await client.coaches.changes({ sport: "soccer", division: "D1", since: page.checkpoint ?? undefined });
+    expect(queries[queries.length - 1].since).toBe(CHECKPOINT);
+  });
+
+  it("reports a feed with no checkpoint yet", async () => {
+    const { client } = makeClient(() =>
+      json(200, { data: [], next_cursor: null, has_more: false, contacts_included: false }),
+    );
+    const page = await client.coaches.changes({ sport: "soccer", division: "D3" });
+    expect(page.checkpoint).toBeNull();
+    expect(page.contactsUnavailableReason).toBeNull();
+  });
+
+  it("keeps a roster's program status while paginating", async () => {
+    const { client } = makeClient((url) => {
+      const cursor = new URL(url).searchParams.get("cursor");
+      return json(200, {
+        season: "2025",
+        program_status: "discontinued",
+        data: [{ id: cursor ? 2 : 1, name: "Player" }],
+        next_cursor: cursor ? null : "c2",
+        has_more: !cursor,
+      });
+    });
+    const page = await client.teams.roster(7, { sport: "soccer", division: "D3" });
+    expect(page.programStatus).toBe("discontinued");
+    const statuses: Array<string | null> = [];
+    for await (const p of page.pages()) statuses.push(p.programStatus);
+    expect(statuses).toEqual(["discontinued", "discontinued"]);
+  });
+
+  it("returns program status on team coaches", async () => {
+    const { client } = makeClient(() =>
+      json(200, { data: [], season: "2025", program_status: "discontinued", coverage: "discontinued" }),
+    );
+    const staff = await client.teams.coaches(7, { sport: "soccer", division: "D3" });
+    expect(staff.program_status).toBe("discontinued");
+  });
+
+  it("sends export school and region filters and returns the changes checkpoint", async () => {
+    const params = {
+      dataset: "teams",
+      sport: "soccer",
+      division: "D1,NAIA",
+      region: "NJCAA Region IV",
+      school_id: "101,102",
+    };
+    const { client } = makeClient((_url, init) => {
+      if (init.method === "POST") {
+        expect(JSON.parse(String(init.body))).toEqual(params);
+        return json(202, { export_id: "e1", status: "queued" });
+      }
+      return json(200, {
+        export_id: "e1",
+        dataset: "teams",
+        format: "csv",
+        status: "succeeded",
+        changes_checkpoint: CHECKPOINT,
+      });
+    });
+    const job = await client.exports.createAndPoll(params);
+    expect(job.changes_checkpoint).toBe(CHECKPOINT);
+  });
+
+  it("carries coach ids on movements", async () => {
+    const { client } = makeClient(() =>
+      json(200, {
+        data: [
+          {
+            id: 9,
+            kind: "coach",
+            event_type: "coach_added",
+            subject: { name: "Sam Blake" },
+            team_id: 7,
+            coach_id: 70,
+            counterpart: { team_id: 8, coach_id: 80 },
+          },
+        ],
+        next_cursor: null,
+        has_more: false,
+      }),
+    );
+    const page = await client.movements.list({ kind: "coach" });
+    expect(page.data[0].coach_id).toBe(70);
+    expect(page.data[0].counterpart?.coach_id).toBe(80);
+  });
 });
