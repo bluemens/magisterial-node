@@ -3,7 +3,8 @@ import type { SchoolDiscoveryResponse } from "./types.js";
 // Cursor pagination. Every list endpoint returns
 // {"data": [...], "next_cursor": "...", "has_more": bool}. A Page holds one
 // response; `for await (const item of page)` walks EVERY page transparently,
-// while `.data` is just the current page's items.
+// while `.data` is just the current page's items. `page.pages()` walks every
+// page itself, for page-level fields such as a change feed's `checkpoint`.
 
 export class Page<T> implements AsyncIterable<T> {
   data: T[];
@@ -13,6 +14,9 @@ export class Page<T> implements AsyncIterable<T> {
   schoolResolutions: SchoolDiscoveryResponse[];
   /** Set on swim meet results pages: the meet the results belong to. */
   meetId: number | null;
+  /** Set on roster pages: 'active', or 'discontinued' when the program
+   * stopped competing. */
+  programStatus: string | null;
   #fetchNext: (cursor: string) => Promise<Page<T>>;
 
   constructor(
@@ -23,6 +27,7 @@ export class Page<T> implements AsyncIterable<T> {
     season: string | null = null,
     meetId: number | null = null,
     schoolResolutions: SchoolDiscoveryResponse[] = [],
+    programStatus: string | null = null,
   ) {
     this.data = data;
     this.nextCursor = nextCursor;
@@ -30,6 +35,7 @@ export class Page<T> implements AsyncIterable<T> {
     this.season = season;
     this.meetId = meetId;
     this.schoolResolutions = schoolResolutions;
+    this.programStatus = programStatus;
     this.#fetchNext = fetchNext;
   }
 
@@ -38,12 +44,19 @@ export class Page<T> implements AsyncIterable<T> {
     return this.#fetchNext(this.nextCursor);
   }
 
+  /** Iterate this page and every following page, fetching each as you go. */
+  async *pages(): AsyncGenerator<this> {
+    let page: this | null = this;
+    while (page) {
+      yield page;
+      page = (await page.getNextPage()) as this | null;
+    }
+  }
+
   /** Iterate every item across every page, following cursors automatically. */
   async *[Symbol.asyncIterator](): AsyncIterator<T> {
-    let page: Page<T> | null = this;
-    while (page) {
+    for await (const page of this.pages()) {
       yield* page.data;
-      page = await page.getNextPage();
     }
   }
 }
@@ -55,6 +68,7 @@ export interface RawPage<T> {
   season?: string | null;
   meet_id?: number | null;
   school_resolutions?: SchoolDiscoveryResponse[];
+  program_status?: string | null;
 }
 
 export function pageFromRaw<T>(
@@ -69,5 +83,6 @@ export function pageFromRaw<T>(
     raw.season ?? null,
     raw.meet_id ?? null,
     raw.school_resolutions ?? [],
+    raw.program_status ?? null,
   );
 }

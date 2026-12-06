@@ -181,6 +181,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coaches/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List changes to coaching staffs
+         * @description The coaching staffs of a sport and division scope as a change log, for
+         *     keeping a coach directory in sync without a request per team. Each entry
+         *     is one program: the program as GET /v1/teams lists it (with `school` and
+         *     `status`) and its staff as GET /v1/teams/{team_id}/coaches returns it now,
+         *     for the latest season held, with `season`, `coverage` and `freshness`.
+         *
+         *     Initial load: omit `since` and read pages until `has_more` is false. That
+         *     is every program in scope, active and discontinued, programs whose staff
+         *     was never held first. Then poll with `since` set to the last page's
+         *     `checkpoint` (inclusive, so expect the entry that carries it again). An
+         *     entry comes back whenever what it publishes changes: a staff member added,
+         *     removed or changed in any returned field (contacts included), or the
+         *     program discontinued or reinstated. Apply it by `team.id`: replace the staff
+         *     you hold for the program, and when `team.status` is 'discontinued' remove
+         *     them from an active directory. Changes are recorded hourly. Do not pass
+         *     your own clock as `since`: use `checkpoint`.
+         *
+         *     `staff_category` narrows each entry's `staff`, not the programs listed.
+         *     `email` and `phone` follow the same access as GET /v1/teams/{team_id}/coaches
+         *     (Developer Pro, Developer Ultra and Enterprise with the
+         *     `coach.contact.directory_read` key scope); `contacts_unavailable_reason`
+         *     says why they are withheld. Program status is not a filter here, so a
+         *     program that is discontinued always reaches the client holding its staff.
+         */
+        get: operations["list_coach_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commitments": {
         parameters: {
             query?: never;
@@ -432,10 +474,35 @@ export interface paths {
          *     download URL (most exports finish in well under a minute). Billed on
          *     success by result size; failed exports are never billed.
          *
+         *     Players, teams and coaches can be filtered by the school's `country`, by
+         *     `school_id`, and by program `status`. Coach exports also accept
+         *     `season: "latest"` and `staff_category`. `include_contacts: true` adds the
+         *     published email and phone columns to a coach export. It requires Developer
+         *     Pro or Developer Ultra and `coach.contact.directory_read`.
+         *
+         *     Every players, teams and coaches row carries `school_id`. A teams row is
+         *     also the program's manifest for a coach file: its `status` and, for the
+         *     latest staff season held, `coaches_season`, `coaches_coverage` (why a
+         *     program has no rows in the coach file: 'none_listed', 'not_collected',
+         *     'not_sponsored', 'discontinued'), `coaches_observed_at` and
+         *     `coaches_changed_at`. Teams and coaches jobs carry `changes_checkpoint`,
+         *     recorded when the job is created: pass it as `since` to
+         *     GET /v1/coaches/changes to receive every staff change the file may not
+         *     hold.
+         *
          *     A players file ends with `positions` and `position_groups`, the
          *     standardized reading of `position`: arrays in JSONL; in CSV a cell of
          *     compact JSON (`["MID","FWD"]`), empty for a sport with no position
          *     vocabulary and `[]` where the sport has one and the text names no value.
+         *
+         *     A players row is one athlete's season on one team. With `season`, the file
+         *     is that season's rosters: one row per roster membership (the athletes
+         *     GET /v1/teams/{id}/roster lists, players with no games included), carrying
+         *     that season's roster snapshot; a player who left the program is not in it.
+         *     Without `season`, one row per player and season that a roster membership or
+         *     a stat line backs. `membership_source` ('roster', 'box_score',
+         *     'central_feed'; empty where no membership backs the row) and
+         *     `previous_school` end the header.
          */
         post: operations["create_export"];
         delete?: never;
@@ -455,7 +522,8 @@ export interface paths {
          * Get an export job
          * @description Status of one export job. Once `status` is 'succeeded', `download_url`
          *     holds a fresh short-lived signed URL (mint a new one by polling again).
-         *     The stored file expires at `expires_at`.
+         *     The stored file expires at `expires_at`. Contact exports require the same
+         *     plan and API key scope when polling as when created.
          */
         get: operations["get_export"];
         put?: never;
@@ -2329,6 +2397,74 @@ export interface components {
             year_number?: number | null;
         };
         /**
+         * CoachChangePage
+         * @description One page of GET /v1/coaches/changes.
+         */
+        CoachChangePage: {
+            /**
+             * Checkpoint
+             * @description Pass this as `since` on your next poll once you have read every page (`has_more` false). It is the newest change recorded when this page was read, so nothing recorded after it is missed; `since` is inclusive, so an entry can come back once more. Null before any change is recorded.
+             */
+            checkpoint?: string | null;
+            /**
+             * Contacts Included
+             * @description True when contact fields (email, phone) were populated for this request.
+             * @default false
+             */
+            contacts_included: boolean;
+            /**
+             * Contacts Unavailable Reason
+             * @description Why contact fields were withheld, as on GET /v1/teams/{team_id}/coaches: 'plan_required' or 'key_scope_required'. Null when contacts are included.
+             */
+            contacts_unavailable_reason?: string | null;
+            /** Data */
+            data: components["schemas"]["CoachStaffChange"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
+        };
+        /**
+         * CoachStaffChange
+         * @description One program in GET /v1/coaches/changes: the program as GET /v1/teams
+         *     lists it and its coaching staff as GET /v1/teams/{team_id}/coaches
+         *     returns it now, for the latest season held.
+         */
+        CoachStaffChange: {
+            /**
+             * Changed At
+             * @description When what this entry publishes last changed: a staff member added, removed or changed in any returned field, or the program discontinued or reinstated. Null for a program whose staff we have never held (these come first, and only when `since` is omitted).
+             */
+            changed_at?: string | null;
+            /**
+             * Coverage
+             * @description Why `staff` is populated or empty, as on GET /v1/teams/{team_id}/coaches: 'held', 'none_listed' (the source was read and lists no staff), 'not_collected' (no source read yet), 'not_sponsored' or 'discontinued'.
+             */
+            coverage?: string | null;
+            /** @description When this program's staff page was last read and last changed. */
+            freshness?: components["schemas"]["FreshnessInfo"] | null;
+            /**
+             * Season
+             * @description Season of `staff`: the latest held. Null when no staff is held.
+             */
+            season?: string | null;
+            /**
+             * Staff
+             * @description The staff for `season`, head coach first, narrowed by `staff_category` when the request passed it. `email` and `phone` follow `contacts_included`.
+             */
+            staff?: components["schemas"]["TeamCoachEntry"][];
+            /** @description The program, with its `school` and `status`. 'discontinued' means the program stopped competing: remove its staff from an active directory. */
+            team: components["schemas"]["TeamSummary"];
+        };
+        /**
          * CommitmentAthlete
          * @description The athlete, as the best-ranked source that lists them gives it. Most
          *     are high-school students: contact details, dates of birth and social
@@ -2859,6 +2995,14 @@ export interface components {
          *     standardized reading of `position` (JSONL arrays; in CSV a cell of compact
          *     JSON such as `["MID","FWD"]`, empty for a sport with no position vocabulary
          *     and `[]` where the sport has one and the published text names no value).
+         *
+         *     A players row is one athlete's season on one team. With `season`, the file
+         *     is that season's rosters: one row per roster membership, the athletes
+         *     GET /v1/teams/{id}/roster lists (players with no games included). Without
+         *     it, one row per player and season that a membership or a stat line backs.
+         *     `membership_source` ('roster', 'box_score', 'central_feed'; empty where no
+         *     membership backs the row) marks roster membership versus a box-score-only
+         *     record; it and `previous_school` end the header.
          * @example {
          *       "conference": "NESCAC",
          *       "dataset": "players",
@@ -2868,6 +3012,18 @@ export interface components {
          *       "season": "2025",
          *       "sport": "soccer"
          *     }
+         * @example {
+         *       "country": "US",
+         *       "dataset": "coaches",
+         *       "division": "D1,D2,D3,NAIA",
+         *       "format": "csv",
+         *       "gender": "women",
+         *       "include_contacts": true,
+         *       "season": "latest",
+         *       "sport": "soccer",
+         *       "staff_category": "coach",
+         *       "status": "active"
+         *     }
          */
         ExportCreateRequest: {
             /**
@@ -2875,6 +3031,11 @@ export interface components {
              * @description Conference filter (players/teams/coaches).
              */
             conference?: string | null;
+            /**
+             * Country
+             * @description School country filter (players/teams/coaches). Comma-separated ISO two-letter codes. US includes territories, as on GET /v1/teams.
+             */
+            country?: string | null;
             /**
              * Dataset
              * @description 'players' | 'teams' | 'games' | 'coaches'.
@@ -2897,13 +3058,24 @@ export interface components {
              */
             gender?: string | null;
             /**
+             * Include Contacts
+             * @description Coaches only. Developer Pro or Developer Ultra and the coach.contact.directory_read key scope are required. Appends the coach's published email and phone to the rows selected by the filters.
+             * @default false
+             */
+            include_contacts: boolean;
+            /**
              * Region
              * @description Region filter (players/teams/coaches), e.g. 'NJCAA Region IV': the team's region in its newest season. GET /v1/regions lists them.
              */
             region?: string | null;
             /**
+             * School Id
+             * @description School filter (players/teams/coaches): comma-separated school ids (`school.id` on GET /v1/teams), up to 1,000. Every team of those schools in the sport and division scope.
+             */
+            school_id?: string | null;
+            /**
              * Season
-             * @description Season filter (championship year, e.g. '2025').
+             * @description Season filter (championship year, e.g. '2025'). A players file is then that season's rosters, one row per roster membership. Coach exports also accept 'latest' for the latest staff season held per program.
              */
             season?: string | null;
             /**
@@ -2911,6 +3083,16 @@ export interface components {
              * @description e.g. 'soccer', 'basketball', 'baseball'.
              */
             sport: string;
+            /**
+             * Staff Category
+             * @description Coaches only. Comma-separated staff categories: coach, program_staff, support_staff, not_staff, unclassified, unknown.
+             */
+            staff_category?: string | null;
+            /**
+             * Status
+             * @description Program status filter (players/teams/coaches): 'active', 'discontinued' or 'all' (default).
+             */
+            status?: string | null;
         };
         /**
          * ExportCreateResponse
@@ -2966,6 +3148,11 @@ export interface components {
              * @description Compressed file size.
              */
             bytes?: number | null;
+            /**
+             * Changes Checkpoint
+             * @description Teams and coaches exports: when the job was created, the newest coaching-staff change recorded. Pass it as `since` to GET /v1/coaches/changes to receive every staff change the file may not hold. Null for other datasets.
+             */
+            changes_checkpoint?: string | null;
             /** Created At */
             created_at?: string | null;
             /** Dataset */
@@ -4035,6 +4222,7 @@ export interface components {
          *       "neutral_site": false,
          *       "season": "2025",
          *       "sport_path": "mens-soccer",
+         *       "start_at": "2025-10-18T17:00:00+00:00",
          *       "status": "final",
          *       "venue": "Hitchcock Field",
          *       "winner_team_id": 1873
@@ -4062,7 +4250,10 @@ export interface components {
              * @description ISO date, e.g. '2025-10-18'.
              */
             game_date?: string | null;
-            /** Game Time */
+            /**
+             * Game Time
+             * @description Start time as the school published it, usually local and usually without a time zone. Use `start_at` to compare or convert.
+             */
             game_time?: string | null;
             /** Home Conference Record */
             home_conference_record?: string | null;
@@ -4104,6 +4295,11 @@ export interface components {
              * @description Gendered sport key, e.g. 'mens-soccer'.
              */
             sport_path?: string | null;
+            /**
+             * Start At
+             * @description Start instant (ISO 8601, UTC), read from `game_time` in the zone it names, else the home team's. Null when no start time has been published.
+             */
+            start_at?: string | null;
             /**
              * Status
              * @description scheduled | final | postponed | cancelled | forfeit
@@ -5656,6 +5852,11 @@ export interface components {
          */
         MovementCounterpart: {
             /**
+             * Coach Id
+             * @description Coaches only: the staff record at the other school that the move was confirmed to (`id` on GET /v1/teams/{team_id}/coaches, `coach_id` in coach exports). Set when the change was seen at both schools, or when the identity link names one staff record at the other team; null otherwise, and for players.
+             */
+            coach_id?: number | null;
+            /**
              * Conference
              * @description Conference of the other school's team.
              */
@@ -5696,6 +5897,11 @@ export interface components {
          *     its own confidence threshold.
          */
         MovementEntry: {
+            /**
+             * Coach Id
+             * @description Coaches only: the staff record at `team_id` this movement is about, the `id` GET /v1/teams/{team_id}/coaches returns and `coach_id` in coach exports. Present whether or not the movement is linked to a person; null for players.
+             */
+            coach_id?: number | null;
             /** @description The other school in the move: the origin on player_added and coach_added, the destination on player_removed and coach_removed. Null when resolution found none, and always null on title_changed. */
             counterpart?: components["schemas"]["MovementCounterpart"] | null;
             /** Division */
@@ -7891,6 +8097,11 @@ export interface components {
              */
             next_cursor?: string | null;
             /**
+             * Program Status
+             * @description The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.
+             */
+            program_status?: string | null;
+            /**
              * Season
              * @description Season of the returned roster; null when no roster is held.
              */
@@ -9437,6 +9648,11 @@ export interface components {
             data: components["schemas"]["TeamCoachEntry"][];
             /** @description When this team's staff page was last read. */
             freshness?: components["schemas"]["FreshnessInfo"] | null;
+            /**
+             * Program Status
+             * @description The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.
+             */
+            program_status?: string | null;
             /**
              * Season
              * @description Season of the returned staff; null when no staff is held.
@@ -11557,6 +11773,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedAthleteEntry"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_coach_changes: {
+        parameters: {
+            query: {
+                /** @description Sport scope, e.g. 'soccer'. */
+                sport: string;
+                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
+                division: string;
+                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                gender?: string | null;
+                /** @description ISO 8601 timestamp: only programs whose `changed_at` is at/after it. Pass the `checkpoint` of your previous poll. Omit it for every program in scope (the initial load). */
+                since?: string | null;
+                /** @description School ids. One value, or several separated by commas (any of). */
+                school_id?: string | null;
+                /** @description ISO 3166-1 alpha-2 country of the school: 'US' (territories included) or 'CA'. Every school we place has one, including schools with no federal record. One value, or several separated by commas (any of). */
+                country?: string | null;
+                /** @description Two-letter code of the school's US state, DC or territory (e.g. 'PA', 'PR') or Canadian province (e.g. 'BC'). One value, or several separated by commas (any of). */
+                state?: string | null;
+                /** @description Comma-separated staff kinds each entry's `staff` holds: coach, program_staff, support_staff, not_staff, unclassified, unknown. `staff_category=coach` returns coaches only. It narrows `staff`, never which programs are listed. */
+                staff_category?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachChangePage"];
                 };
             };
             /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
@@ -14991,9 +15282,9 @@ export interface operations {
                 control?: string | null;
                 /** @description 'active' for programs that currently compete, 'discontinued' for programs that stopped, 'all' (default) for both. Each team carries its own `status`. */
                 status?: string;
-                /** @description ISO 8601 timestamp; only teams whose roster `freshness.changed_at` is at/after it. Pass the time of your last sync to re-read only the rosters that changed. Teams with no `changed_at` are left out. */
+                /** @description ISO 8601 timestamp; only teams whose roster `freshness.changed_at` is at/after it (a roster change, or the program discontinued or reinstated), to re-read only the rosters that changed. Teams with no `changed_at` are left out. Leave `status` at 'all' so discontinued programs are listed. */
                 roster_changed_since?: string | null;
-                /** @description ISO 8601 timestamp; only teams whose coaching staff `freshness.changed_at` is at/after it. Teams with no `changed_at` are left out. */
+                /** @description ISO 8601 timestamp; only teams whose coaching staff `freshness.changed_at` is at/after it (a staff change, or the program discontinued or reinstated). Teams with no `changed_at` are left out. Leave `status` at 'all' so discontinued programs are listed. To sync a coach directory, GET /v1/coaches/changes returns the changed staffs themselves. */
                 coaches_changed_since?: string | null;
                 limit?: number;
                 cursor?: string | null;

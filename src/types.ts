@@ -132,6 +132,10 @@ export type GamePage = Schemas["GamePage"];
 export type TeamCoachEntry = Schemas["TeamCoachEntry"];
 export type TeamCoachesResponse = Schemas["TeamCoachesResponse"];
 
+// Coaching-staff change feed (GET /v1/coaches/changes).
+export type CoachStaffChange = Schemas["CoachStaffChange"];
+export type CoachChangePage = Schemas["CoachChangePage"];
+
 export type SchoolRef = Schemas["SchoolRef"];
 /** A school row in a list: SchoolRef plus its `profile`. */
 export type SchoolSummary = Schemas["SchoolSummary"];
