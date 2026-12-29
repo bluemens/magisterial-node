@@ -111,7 +111,16 @@ export interface ScopeParams<S extends string = string> {
   gender?: string;
 }
 
-export interface SwimTimesParams extends ScopeParams {
+/** Scope for reading one record by id. Every field is optional: left out, it
+ * is the record's own. Given, a record outside it is a 404 that names the
+ * scope it is in. */
+export interface RecordScopeParams<S extends string = string> {
+  sport?: S;
+  division?: string;
+  gender?: string;
+}
+
+export interface SwimTimesParams extends RecordScopeParams {
   /** Event code(s), e.g. 'SCY-100-FR'. Comma-separated for any of. */
   event?: string;
   /** SCY | SCM | LCM. Comma-separated for any of. */
@@ -152,20 +161,23 @@ export class Players {
 
   /** Full profile: identity, `stats_by_season` (newest first), `stats_totals`,
    * accolades, career. */
-  get<S extends string>(playerId: number, params: ScopeParams<S>): Promise<PlayerDetailOf<S>> {
+  get<S extends string = string>(
+    playerId: number,
+    params: RecordScopeParams<S> = {},
+  ): Promise<PlayerDetailOf<S>> {
     return this.client.get(`/v1/players/${playerId}`, { ...params });
   }
 
   /** Season-by-season stats and accolades only. */
-  seasons<S extends string>(
+  seasons<S extends string = string>(
     playerId: number,
-    params: ScopeParams<S>,
+    params: RecordScopeParams<S> = {},
   ): Promise<PlayerSeasonsResponseOf<S>> {
     return this.client.get(`/v1/players/${playerId}/seasons`, { ...params });
   }
 
   /** A swimmer's or diver's times (`sport: "swimming-and-diving"`). */
-  async times(playerId: number, params: SwimTimesParams): Promise<Page<SwimTime>> {
+  async times(playerId: number, params: SwimTimesParams = {}): Promise<Page<SwimTime>> {
     const fetch = async (query: SwimTimesParams): Promise<Page<SwimTime>> => {
       const raw = await this.client.request<SwimTimesPage>(
         "GET",

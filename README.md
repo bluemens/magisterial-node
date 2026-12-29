@@ -2,7 +2,7 @@
 
 The official TypeScript/JavaScript library for the [Magisterial](https://magisterial.ai)
 developer API — college sports data across NCAA D1/D2/D3, NAIA, and NJCAA: players,
-teams, rosters, schools, cross-program careers, games, the live transfer portal, an
+teams, rosters, schools, cross-program careers, games, rankings, transfers, an
 agent-backed natural-language query endpoint, and (Enterprise) managed-athlete
 authorizations for delegated coach-contact lookups.
 
@@ -44,11 +44,22 @@ for await (const player of page) {
 // One player's full profile
 const player = await client.players.get(184223, { sport: "soccer", division: "D3" });
 
-// Live transfer portal (usage-billed; use `since` for incremental polling)
-const portal = await client.portal.list({
+// Games, then one game's box score, play by play and shot chart
+const games = await client.games.list({
   sport: "basketball",
+  gender: "men",
   division: "D1",
-  status: "INC",
+  status: "final",
+});
+const { detail } = await client.games.get(games.data[0].id!);
+const threes = (detail?.shots ?? []).filter((shot) => shot.is_three && shot.made);
+
+// A national ranking's latest release
+const net = await client.rankings.get({
+  sport: "basketball",
+  gender: "men",
+  division: "D1",
+  ranking_system: "NET",
 });
 
 // Natural-language query (usage-billed): submit and wait for the answer
@@ -82,7 +93,7 @@ const changes = await client.commitments.changes({ since: "2026-10-01T00:00:00Z"
 const supply = await client.portalSupply.list({ sport: "soccer", gender: "women", division: "D1" });
 const supplyChanges = await client.portalSupply.changes({ since: "2026-11-01T00:00:00Z" });
 
-// Recruit fit: score a soccer athlete against every program (Developer Pro and up)
+// Recruit fit: score an athlete against every program in their sport (Developer Pro and up)
 const fit = await client.recruitFit.score({
   sport_path: "womens-soccer", grad_year: 2028, position: "CM",
   home_state: "MN", club_league: "ECNL", target_divisions: ["D1", "D2"],
@@ -218,6 +229,29 @@ where the file ends. Exports also take `school_id` (and carry it on every
 row), and `teams.roster()` / `teams.coaches()` report the program's status
 (`page.programStatus`, `program_status`).
 
+## Following changes
+
+`client.events.list()` is one change log of everything your plan includes, and
+each entry is exactly what the webhook for it delivers. Read every page, store
+the last `nextCursor`, and send it as `after` next time; `wait` holds the
+request open until something happens.
+
+```ts
+let cursor = await loadCursor(); // undefined on the first run
+while (true) {
+  const first = await client.events.list({ after: cursor, sport: "basketball", wait: 20 });
+  for await (const page of first.pages()) {
+    for (const event of page.data) await handle(event.type, event.data);
+    cursor = page.nextCursor ?? cursor;
+    await saveCursor(cursor);
+  }
+}
+```
+
+`client.webhookEndpoints` registers and manages the URLs events are pushed to:
+`create` (returns the signing secret once), `update`, `test`,
+`listDeliveries`, `replay` and `rotateSecret`.
+
 ## Listing by place
 
 Every school carries `country` (`US`, territories included, or `CA`), `state`
@@ -270,7 +304,7 @@ API contract:
 ```ts
 import { types } from "magisterial";
 
-const entry: types.PortalEntry = ...;
+const shot: types.GameShot = ...;
 ```
 
 `tests/spec-coverage.test.ts` holds the methods to the same spec: every operation

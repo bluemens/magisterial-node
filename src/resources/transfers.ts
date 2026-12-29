@@ -8,6 +8,11 @@ import type { TransferFeedRecord, TransferPage } from "../types.js";
 export interface TransferListParams {
   /** Full sport path, e.g. 'womens-volleyball'. Comma-separated for any of. */
   sport_path?: string;
+  /** Sport, e.g. 'soccer': both genders unless `gender` is given.
+   * Comma-separated for any of. */
+  sport?: string;
+  /** 'men' or 'women': that side of `sport`, or of every sport. */
+  gender?: string;
   /** Division of either school, e.g. 'D3' or 'D1,D2'. 'D1' includes
    * football's FBS and FCS. */
   division?: string;

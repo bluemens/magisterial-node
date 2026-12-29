@@ -3,6 +3,7 @@
 import type { Magisterial } from "../client.js";
 import { Page, pageFromRaw } from "../pagination.js";
 import type {
+  FreshnessInfo,
   RosterEntry,
   RosterPage,
   TeamCoachesResponse,
@@ -12,7 +13,7 @@ import type {
   TeamRankingsResponse,
   TeamSummary,
 } from "../types.js";
-import type { ScopeParams } from "./players.js";
+import type { RecordScopeParams, ScopeParams } from "./players.js";
 
 export interface TeamListParams extends ScopeParams {
   /** Whole name/alias identity discovery; candidates appear on page.schoolResolutions. */
@@ -55,7 +56,7 @@ export interface TeamListParams extends ScopeParams {
   cursor?: string;
 }
 
-export interface RosterParams extends ScopeParams {
+export interface RosterParams extends RecordScopeParams {
   season?: string;
   /** The season's class reading: 'FR', 'SO', 'JR', 'SR' or 'GR'
    * (`class_standing.level`). Comma-separated for any of. */
@@ -88,11 +89,14 @@ export interface RosterParams extends ScopeParams {
   is_verified?: boolean;
   /** 'roster' or 'box_score'. Comma-separated for any of. */
   membership_source?: string;
+  /** true: everyone who was on the team at any point of the season. Without
+   * it, the current roster holds only the athletes its source lists now. */
+  include_departed?: boolean;
   limit?: number;
   cursor?: string;
 }
 
-export interface TeamCoachesParams extends ScopeParams {
+export interface TeamCoachesParams extends RecordScopeParams {
   /** Defaults to the most recent season on record. */
   season?: string;
   /** Case-insensitive coach name contains. */
@@ -108,14 +112,14 @@ export interface TeamCoachesParams extends ScopeParams {
   /** Enterprise: the player id of a managed athlete who has authorized your
    * account (see `coaches()`). */
   on_behalf_of?: number;
+  /** Coaches per page. Omit it to read the whole staff in one response. */
+  limit?: number;
+  /** `next_cursor` of the previous response, with `limit`. */
+  cursor?: string;
 }
 
-/** Scope for the team-season endpoints: `division` is optional and defaults
- * to the team's own current division. */
-export interface TeamSeasonScopeParams {
-  sport: string;
-  division?: string;
-  gender?: string;
+/** Scope for the team-season endpoints. */
+export interface TeamSeasonScopeParams extends RecordScopeParams {
   /** Team season, e.g. '2025'. Comma-separated for any of. */
   season?: string;
 }
@@ -130,6 +134,47 @@ export interface TeamRankingsParams extends TeamSeasonScopeParams {
   /** Ranking system, e.g. 'RPI', 'Coaches Poll', 'ITA', 'Clippd' or
    * 'USCHO Poll'. Comma-separated for any of. */
   ranking_system?: string;
+}
+
+/** One page of `teams.roster()`. Besides the entries it says what the listing
+ * is. */
+export class TeamRosterPage extends Page<RosterEntry> {
+  /** `season` as the sport reads it, e.g. '2026-27' for basketball. */
+  seasonLabel: string | null;
+  /** Why the page is populated or empty, e.g. 'held' or 'not_collected'. */
+  coverage: string | null;
+  freshness: FreshnessInfo | null;
+  /** 'listed': the athletes the roster source lists now. 'season': everyone on
+   * the team at any point of the season. */
+  basis: string | null;
+  /** The season of the team's current roster. */
+  latestSeason: string | null;
+  latestSeasonCount: number | null;
+  /** Athletes the source lists whose identity is not settled yet. */
+  unidentifiedCount: number | null;
+  /** When the listing behind the current roster was read in full. */
+  listedAt: string | null;
+
+  constructor(raw: RosterPage, fetchNext: (cursor: string) => Promise<TeamRosterPage>) {
+    super(
+      raw.data ?? [],
+      raw.next_cursor ?? null,
+      raw.has_more ?? false,
+      fetchNext,
+      raw.season ?? null,
+      null,
+      [],
+      raw.program_status ?? null,
+    );
+    this.seasonLabel = raw.season_label ?? null;
+    this.coverage = raw.coverage ?? null;
+    this.freshness = raw.freshness ?? null;
+    this.basis = raw.basis ?? null;
+    this.latestSeason = raw.latest_season ?? null;
+    this.latestSeasonCount = raw.latest_season_count ?? null;
+    this.unidentifiedCount = raw.unidentified_count ?? null;
+    this.listedAt = raw.listed_at ?? null;
+  }
 }
 
 export class Teams {
@@ -147,19 +192,21 @@ export class Teams {
   }
 
   /** One team plus its per-season records. */
-  get(teamId: number, params: ScopeParams): Promise<TeamDetail> {
+  get(teamId: number, params: RecordScopeParams = {}): Promise<TeamDetail> {
     return this.client.get(`/v1/teams/${teamId}`, { ...params });
   }
 
-  /** A team's roster for a season (identity fields only). */
-  async roster(teamId: number, params: RosterParams): Promise<Page<RosterEntry>> {
-    const fetch = async (query: RosterParams): Promise<Page<RosterEntry>> => {
+  /** A team's roster for a season (identity fields only). The current roster
+   * holds only the athletes its source lists now; pass `include_departed` for
+   * everyone who was on the team at any point of the season. */
+  async roster(teamId: number, params: RosterParams = {}): Promise<TeamRosterPage> {
+    const fetch = async (query: RosterParams): Promise<TeamRosterPage> => {
       const raw = await this.client.request<RosterPage>(
         "GET",
         `/v1/teams/${teamId}/roster`,
         { query: { ...query } },
       );
-      return pageFromRaw(raw, (cursor) => fetch({ ...query, cursor }));
+      return new TeamRosterPage(raw, (cursor) => fetch({ ...query, cursor }));
     };
     return fetch(params);
   }
@@ -169,14 +216,14 @@ export class Teams {
    * managed athlete who has authorized your account — contact fields are
    * then evaluated against that athlete's verified claim, audited, and
    * billed at the delegated coach-contact rate. */
-  coaches(teamId: number, params: TeamCoachesParams): Promise<TeamCoachesResponse> {
+  coaches(teamId: number, params: TeamCoachesParams = {}): Promise<TeamCoachesResponse> {
     return this.client.get(`/v1/teams/${teamId}/coaches`, { ...params });
   }
 
   /** A team's postseason history: tournaments, bowls, conference finishes. */
   postseason(
     teamId: number,
-    params: TeamPostseasonParams,
+    params: TeamPostseasonParams = {},
   ): Promise<TeamPostseasonResponse> {
     return this.client.get(`/v1/teams/${teamId}/postseason`, { ...params });
   }
@@ -184,7 +231,7 @@ export class Teams {
   /** A team's rankings and polls by season. */
   rankings(
     teamId: number,
-    params: TeamRankingsParams,
+    params: TeamRankingsParams = {},
   ): Promise<TeamRankingsResponse> {
     return this.client.get(`/v1/teams/${teamId}/rankings`, { ...params });
   }

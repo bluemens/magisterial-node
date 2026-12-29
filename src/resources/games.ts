@@ -3,7 +3,7 @@
 import type { Magisterial } from "../client.js";
 import { Page, pageFromRaw } from "../pagination.js";
 import type { GameFixture, GamePage, GameSummary } from "../types.js";
-import type { ScopeParams } from "./players.js";
+import type { RecordScopeParams, ScopeParams } from "./players.js";
 
 /** Id filters take one id, or several separated by commas (any of). */
 export interface GameListParams extends ScopeParams {
@@ -56,7 +56,9 @@ export class Games {
 
   /** Games in a sport/division scope, newest first by default: filter by
    * team, opponent, home/away/winning team, season, dates, status,
-   * conference, venue, attendance and scores. */
+   * conference, venue, attendance and scores. `is_exhibition` says whether a
+   * game is an exhibition; `home_is_exhibition` and `away_is_exhibition`
+   * whether it is one for that side's record. */
   async list(params: GameListParams): Promise<Page<GameFixture>> {
     const fetch = async (query: GameListParams): Promise<Page<GameFixture>> => {
       const raw = await this.client.request<GamePage>("GET", "/v1/games", {
@@ -67,8 +69,9 @@ export class Games {
     return fetch(params);
   }
 
-  /** One game with box score / play-by-play where covered. */
-  get(gameId: number, params: ScopeParams): Promise<GameSummary> {
+  /** One game: the fixture, both teams' and every player's box score, play by
+   * play, and `shots` (basketball and soccer), where covered. */
+  get(gameId: number, params: RecordScopeParams = {}): Promise<GameSummary> {
     return this.client.get(`/v1/games/${gameId}`, { ...params });
   }
 }
