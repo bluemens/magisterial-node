@@ -207,8 +207,6 @@ export type ExportCreateResponse = Schemas["ExportCreateResponse"];
 export type ExportJobStatus = Schemas["ExportJobStatus"];
 export type ExportListPage = Schemas["ExportListPage"];
 
-export type PortalEntry = Schemas["PortalEntry"];
-export type PortalPage = Schemas["PortalPage"];
 export type PortalSupplyEntry = Schemas["PortalSupplyEntry"];
 export type PortalSupplyPage = Schemas["PortalSupplyPage"];
 export type PortalSupplyChange = Schemas["PortalSupplyChange"];
@@ -242,3 +240,60 @@ export type FilterCatalogTrackSeason = Schemas["FilterCatalogTrackSeason"];
 export type ApiErrorDetail = Schemas["ApiErrorDetail"];
 export type ApiErrorResponse = Schemas["ApiErrorResponse"];
 export type ApiValidationErrorResponse = Schemas["ApiValidationErrorResponse"];
+
+// Game detail (GET /v1/games/{id})
+export type GameDetail = Schemas["GameDetail"];
+export type GameDrive = Schemas["GameDrive"];
+export type GamePlay = Schemas["GamePlay"];
+export type GamePlayerStatsRow = Schemas["GamePlayerStatsRow"];
+export type GameRecap = Schemas["GameRecap"];
+export type GameShot = Schemas["GameShot"];
+export type GameTeamScoring = Schemas["GameTeamScoring"];
+export type GameTeamStatsRow = Schemas["GameTeamStatsRow"];
+
+// Accolades, careers and coaches
+export type Accolade = Schemas["Accolade"];
+export type AccoladeItem = Schemas["AccoladeItem"];
+export type AlertMatchPlayer = Schemas["AlertMatchPlayer"];
+export type CareerStint = Schemas["CareerStint"];
+export type CoachDetail = Schemas["CoachDetail"];
+export type CoachIdentity = Schemas["CoachIdentity"];
+export type DiveBest = Schemas["DiveBest"];
+export type EligibilityAlternative = Schemas["EligibilityAlternative"];
+export type PassedOverProgram = Schemas["PassedOverProgram"];
+export type PassedOverSchool = Schemas["PassedOverSchool"];
+export type PersonRef = Schemas["PersonRef"];
+export type RosterSeason = Schemas["RosterSeason"];
+export type TeamRef = Schemas["TeamRef"];
+
+// Game completeness (GET /v1/coverage/completeness)
+export type CompletenessRow = Schemas["CompletenessRow"];
+export type GameCompletenessPage = Schemas["GameCompletenessPage"];
+export type SportWithoutGames = Schemas["SportWithoutGames"];
+
+// Rankings
+export type ItaRankingRelease = Schemas["ItaRankingRelease"];
+export type ItaRankingReleasePage = Schemas["ItaRankingReleasePage"];
+export type RankedTeam = Schemas["RankedTeam"];
+export type RankingPage = Schemas["RankingPage"];
+export type RankingRelease = Schemas["RankingRelease"];
+export type RankingReleasePage = Schemas["RankingReleasePage"];
+export type RankingReleaseRead = Schemas["RankingReleaseRead"];
+
+// Events and webhooks
+export type EventEntry = Schemas["EventEntry"];
+export type EventPage = Schemas["EventPage"];
+export type WebhookDeliveryEntry = Schemas["WebhookDeliveryEntry"];
+export type WebhookDeliveryPage = Schemas["WebhookDeliveryPage"];
+export type WebhookEndpointCreateRequest = Schemas["WebhookEndpointCreateRequest"];
+export type WebhookEndpointCreated = Schemas["WebhookEndpointCreated"];
+export type WebhookEndpointDeleted = Schemas["WebhookEndpointDeleted"];
+export type WebhookEndpointEntry = Schemas["WebhookEndpointEntry"];
+export type WebhookEndpointList = Schemas["WebhookEndpointList"];
+export type WebhookEndpointUpdateRequest = Schemas["WebhookEndpointUpdateRequest"];
+export type WebhookFilters = Schemas["WebhookFilters"];
+export type WebhookReplayRequest = Schemas["WebhookReplayRequest"];
+export type WebhookReplayResult = Schemas["WebhookReplayResult"];
+export type WebhookSecretRotateRequest = Schemas["WebhookSecretRotateRequest"];
+export type WebhookSecretRotated = Schemas["WebhookSecretRotated"];
+export type WebhookTestRequest = Schemas["WebhookTestRequest"];

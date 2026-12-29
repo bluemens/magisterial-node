@@ -1,12 +1,47 @@
 // Reference data: sports, divisions, conferences, filter catalog, coverage.
 
 import type { Magisterial } from "../client.js";
+import { Page } from "../pagination.js";
 import type {
+  CompletenessRow,
   EligibilityRulesResponse,
   FilterCatalogResponse,
+  GameCompletenessPage,
   SportListResponse,
+  SportWithoutGames,
   StringListResponse,
 } from "../types.js";
+
+export interface GameCompletenessParams {
+  /** Comma-separated for any of, as are `division` and `season`. */
+  sport?: string;
+  gender?: string;
+  division?: string;
+  /** Season labels, the year the season ends, e.g. '2027'. */
+  season?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+/** One page of `reference.gameCompleteness()`. */
+export class GameCompletenessResults extends Page<CompletenessRow> {
+  /** Rows the filters name, across every page. */
+  totalRows: number;
+  /** Sport paths whose figures are still being computed. */
+  pending: string[];
+  /** Sports asked for that have no games. */
+  notApplicable: SportWithoutGames[];
+
+  constructor(
+    raw: GameCompletenessPage,
+    fetchNext: (cursor: string) => Promise<GameCompletenessResults>,
+  ) {
+    super(raw.data ?? [], raw.next_cursor ?? null, raw.has_more ?? false, fetchNext);
+    this.totalRows = raw.total_rows;
+    this.pending = raw.pending ?? [];
+    this.notApplicable = raw.not_applicable ?? [];
+  }
+}
 
 export class Reference {
   constructor(private client: Magisterial) {}
@@ -64,5 +99,19 @@ export class Reference {
     params: { sport?: string; gender?: string } = {},
   ): Promise<FilterCatalogResponse> {
     return this.client.get("/v1/filters/catalog", params);
+  }
+
+  /** How complete the game data is, per sport, division and season: how many
+   * games are final, and how many finals have a score, a winner and a box
+   * score. Without `division` each season also has a row with a null
+   * `division` that counts each game once. */
+  async gameCompleteness(params: GameCompletenessParams = {}): Promise<GameCompletenessResults> {
+    const fetch = async (query: GameCompletenessParams): Promise<GameCompletenessResults> => {
+      const raw = await this.client.request<GameCompletenessPage>("GET", "/v1/coverage/completeness", {
+        query: { ...query },
+      });
+      return new GameCompletenessResults(raw, (cursor) => fetch({ ...query, cursor }));
+    };
+    return fetch(params);
   }
 }

@@ -1,10 +1,16 @@
-// Coaches: the coaching-staff change feed, for keeping a coach directory in
-// sync without a request per team.
+// Coaches: one coach's career, and the coaching-staff change feed, for keeping
+// a coach directory in sync without a request per team.
 
 import type { Magisterial } from "../client.js";
 import { Page } from "../pagination.js";
-import type { CoachChangePage, CoachStaffChange } from "../types.js";
-import type { ScopeParams } from "./players.js";
+import type { CoachChangePage, CoachDetail, CoachStaffChange } from "../types.js";
+import type { RecordScopeParams, ScopeParams } from "./players.js";
+
+export interface CoachGetParams extends RecordScopeParams {
+  /** Enterprise: the player id of a managed athlete who has authorized your
+   * account; contact fields are then evaluated against that athlete's claim. */
+  on_behalf_of?: number;
+}
 
 export interface CoachChangesParams extends ScopeParams {
   /** ISO 8601 timestamp: only programs whose `changed_at` is at/after it.
@@ -55,6 +61,13 @@ export class CoachChangesPage extends Page<CoachStaffChange> {
 
 export class Coaches {
   constructor(private client: Magisterial) {}
+
+  /** One coach: identity, current job and whole career, across every sport and
+   * division, with `playing_career` when they also played. `coach.email` and
+   * `coach.phone` follow the same access as teams.coaches. */
+  get(coachId: number, params: CoachGetParams = {}): Promise<CoachDetail> {
+    return this.client.get(`/v1/coaches/${coachId}`, { ...params });
+  }
 
   /** The coaching staffs of a sport and division scope as a change log.
    *

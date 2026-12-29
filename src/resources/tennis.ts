@@ -3,6 +3,8 @@
 import type { Magisterial } from "../client.js";
 import { Page, pageFromRaw } from "../pagination.js";
 import type {
+  ItaRankingRelease,
+  ItaRankingReleasePage,
   TennisMatch,
   TennisMatchPage,
   TennisRankingEntry,
@@ -42,6 +44,17 @@ export interface ItaRankingListParams extends ScopeParams {
   cursor?: string;
 }
 
+export interface ItaRankingReleaseListParams extends ScopeParams {
+  /** 'singles' (players) or 'doubles' (pairs). */
+  type?: string;
+  /** Season by championship year. Comma-separated for any of. */
+  season?: string;
+  /** true: only each season's final release; false: only those before it. */
+  is_final?: boolean;
+  limit?: number;
+  cursor?: string;
+}
+
 export class Tennis {
   constructor(private client: Magisterial) {}
 
@@ -72,6 +85,19 @@ export class Tennis {
         "/v1/rankings/ita",
         { query: { ...query } },
       );
+      return pageFromRaw(raw, (cursor) => fetch({ ...query, cursor }));
+    };
+    return fetch(params);
+  }
+
+  /** The ITA individual ranking releases held in scope, newest first. A
+   * `release_date` from here, with its `type`, reads that release from
+   * `listItaRankings`. */
+  async listItaRankingReleases(params: ItaRankingReleaseListParams): Promise<Page<ItaRankingRelease>> {
+    const fetch = async (query: ItaRankingReleaseListParams): Promise<Page<ItaRankingRelease>> => {
+      const raw = await this.client.request<ItaRankingReleasePage>("GET", "/v1/rankings/ita/releases", {
+        query: { ...query },
+      });
       return pageFromRaw(raw, (cursor) => fetch({ ...query, cursor }));
     };
     return fetch(params);

@@ -5,6 +5,9 @@ export { Magisterial } from "./client.js";
 export type { ClientOptions, RequestOptions } from "./client.js";
 export { Page } from "./pagination.js";
 export { CoachChangesPage } from "./resources/coaches.js";
+export { RankingTeamsPage } from "./resources/rankings.js";
+export { GameCompletenessResults } from "./resources/reference.js";
+export { TeamRosterPage } from "./resources/teams.js";
 export {
   MagisterialError,
   APIConnectionError,
@@ -24,7 +27,12 @@ export {
 export { VERSION } from "./version.js";
 export * as types from "./types.js";
 
-export type { PlayerSearchParams, ScopeParams, SwimTimesParams } from "./resources/players.js";
+export type {
+  PlayerSearchParams,
+  RecordScopeParams,
+  ScopeParams,
+  SwimTimesParams,
+} from "./resources/players.js";
 export type {
   TeamListParams,
   RosterParams,
@@ -33,7 +41,6 @@ export type {
   TeamRankingsParams,
   TeamSeasonScopeParams,
 } from "./resources/teams.js";
-export type { PortalListParams } from "./resources/portal.js";
 export type {
   PortalSupplyListParams,
   PortalSupplyChangesParams,
@@ -43,7 +50,7 @@ export type { QueryCreateParams, PollOptions } from "./resources/query.js";
 export type { AlertCreateParams } from "./resources/alerts.js";
 export type { GameListParams } from "./resources/games.js";
 export type { MovementListParams, MovementChangesParams } from "./resources/movements.js";
-export type { CoachChangesParams } from "./resources/coaches.js";
+export type { CoachChangesParams, CoachGetParams } from "./resources/coaches.js";
 export type { ExportCreateParams, ExportPollOptions } from "./resources/exports.js";
 export type { SchoolListParams } from "./resources/schools.js";
 export type { HighSchoolListParams } from "./resources/high_schools.js";
@@ -63,8 +70,18 @@ export type {
 export type {
   TennisMatchListParams,
   ItaRankingListParams,
+  ItaRankingReleaseListParams,
 } from "./resources/tennis.js";
 export type { SandboxEventParams } from "./resources/sandbox.js";
+export type { GameCompletenessParams } from "./resources/reference.js";
+export type { RankingGetParams, RankingReleaseListParams } from "./resources/rankings.js";
+export type { EventListParams } from "./resources/events.js";
+export type {
+  WebhookEndpointCreateParams,
+  WebhookEndpointUpdateParams,
+  WebhookDeliveryListParams,
+  WebhookReplayParams,
+} from "./resources/webhook_endpoints.js";
 export type {
   ManagedAthleteCreateParams,
   ManagedAthleteListParams,

@@ -12,6 +12,7 @@ import { Alerts } from "./resources/alerts.js";
 import { Athletes } from "./resources/athletes.js";
 import { Coaches } from "./resources/coaches.js";
 import { Commitments } from "./resources/commitments.js";
+import { Events } from "./resources/events.js";
 import { Exports } from "./resources/exports.js";
 import { Games } from "./resources/games.js";
 import { Golf } from "./resources/golf.js";
@@ -19,10 +20,10 @@ import { HighSchools } from "./resources/high_schools.js";
 import { Movements } from "./resources/movements.js";
 import { Persons } from "./resources/persons.js";
 import { Players } from "./resources/players.js";
-import { Portal } from "./resources/portal.js";
 import { PortalSupply } from "./resources/portal_supply.js";
 import { RecruitFit } from "./resources/recruit_fit.js";
 import { Query } from "./resources/query.js";
+import { Rankings } from "./resources/rankings.js";
 import { Reference } from "./resources/reference.js";
 import { Sandbox } from "./resources/sandbox.js";
 import { Schools } from "./resources/schools.js";
@@ -30,6 +31,7 @@ import { Swim } from "./resources/swim.js";
 import { Teams } from "./resources/teams.js";
 import { Tennis } from "./resources/tennis.js";
 import { Transfers } from "./resources/transfers.js";
+import { WebhookEndpoints } from "./resources/webhook_endpoints.js";
 import { VERSION } from "./version.js";
 
 export interface ClientOptions {
@@ -50,6 +52,8 @@ export interface RequestOptions {
   body?: unknown;
   /** Override the default retry policy (GET/DELETE retry, POST doesn't). */
   retryable?: boolean;
+  /** Milliseconds, in place of the client's `timeout` for this request. */
+  timeout?: number;
 }
 
 const DEFAULT_BASE_URL = "https://api.magisterial.ai";
@@ -73,7 +77,6 @@ export class Magisterial {
   readonly persons: Persons;
   readonly movements: Movements;
   readonly games: Games;
-  readonly portal: Portal;
   readonly portalSupply: PortalSupply;
   readonly recruitFit: RecruitFit;
   readonly query: Query;
@@ -88,6 +91,9 @@ export class Magisterial {
   readonly sandbox: Sandbox;
   readonly highSchools: HighSchools;
   readonly transfers: Transfers;
+  readonly rankings: Rankings;
+  readonly events: Events;
+  readonly webhookEndpoints: WebhookEndpoints;
 
   #apiKey: string;
   #fetch: typeof globalThis.fetch;
@@ -117,7 +123,6 @@ export class Magisterial {
     this.persons = new Persons(this);
     this.movements = new Movements(this);
     this.games = new Games(this);
-    this.portal = new Portal(this);
     this.portalSupply = new PortalSupply(this);
     this.recruitFit = new RecruitFit(this);
     this.query = new Query(this);
@@ -132,6 +137,9 @@ export class Magisterial {
     this.sandbox = new Sandbox(this);
     this.highSchools = new HighSchools(this);
     this.transfers = new Transfers(this);
+    this.rankings = new Rankings(this);
+    this.events = new Events(this);
+    this.webhookEndpoints = new WebhookEndpoints(this);
   }
 
   /** Perform a request and return decoded JSON, retrying 429/5xx and network
@@ -166,7 +174,7 @@ export class Magisterial {
               : {}),
           },
           body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-          signal: AbortSignal.timeout(this.timeout),
+          signal: AbortSignal.timeout(options.timeout ?? this.timeout),
         });
       } catch (cause) {
         lastError =

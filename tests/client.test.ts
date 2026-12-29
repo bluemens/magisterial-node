@@ -99,7 +99,7 @@ describe("error mapping", () => {
       json(402, errorBody("billing", "budget_exceeded", "Monthly budget exhausted.")),
     );
     await expect(
-      client.portal.list({ sport: "soccer", division: "D1" }),
+      client.portalSupply.list({ sport: "soccer", division: "D1" }),
     ).rejects.toBeInstanceOf(BillingError);
   });
 
@@ -1136,8 +1136,8 @@ describe("0.7.0 endpoints", () => {
     expect(calls).toBe(1);
   });
 
-  it("reports the 0.12.0 version", () => {
-    expect(VERSION).toBe("0.12.0");
+  it("reports the 0.13.0 version", () => {
+    expect(VERSION).toBe("0.13.0");
   });
 
   it("posts an athlete's answers to recruit fit (0.10.0)", async () => {
@@ -1442,28 +1442,6 @@ describe("0.12.0 endpoints", () => {
     });
     expect(page.data[0].from_division).toBe("D2");
     expect(page.data[0].person_id).toBe(77);
-  });
-
-  it("sends portal `until` as ISO and the new filters as given", async () => {
-    const queries: Array<Record<string, string>> = [];
-    const { client } = makeClient((url) => {
-      queries.push(Object.fromEntries(new URL(url).searchParams.entries()));
-      return json(200, { data: [], next_cursor: null, has_more: false });
-    });
-    await client.portal.list({
-      sport: "soccer",
-      division: "D1",
-      until: new Date("2026-12-06T00:00:00Z"),
-      is_grad_transfer: true,
-      sort_by: "initiated_date",
-    });
-    expect(queries[0]).toEqual({
-      sport: "soccer",
-      division: "D1",
-      until: "2026-12-06T00:00:00.000Z",
-      is_grad_transfer: "true",
-      sort_by: "initiated_date",
-    });
   });
 
   it("maps camelCase school and movement filters to their wire names", async () => {

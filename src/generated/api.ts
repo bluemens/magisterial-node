@@ -209,12 +209,50 @@ export interface paths {
          *
          *     `staff_category` narrows each entry's `staff`, not the programs listed.
          *     `email` and `phone` follow the same access as GET /v1/teams/{team_id}/coaches
-         *     (Developer Pro, Developer Ultra and Enterprise with the
-         *     `coach.contact.directory_read` key scope); `contacts_unavailable_reason`
+         *     (every paid plan, with the `coach.contact.directory_read` key scope); `contacts_unavailable_reason`
          *     says why they are withheld. Program status is not a filter here, so a
          *     program that is discontinued always reaches the client holding its staff.
          */
         get: operations["list_coach_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaches/{coach_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a coach
+         * @description One coach: identity (name, headshot, bio, `person_id`, whether a coach
+         *     claim verified them), the job they hold now, and their whole career, one
+         *     entry per program with its seasons and roles, across every sport and
+         *     division. A coach who also played carries `playing_career`.
+         *
+         *     `sport`, `gender` and `division` are optional: left out, they are those of
+         *     the coach's most recent job. Given, the coach's most recent job must be in
+         *     that scope, and a coach elsewhere is a 404 that names the scope they are
+         *     in. The career itself is not narrowed by scope.
+         *
+         *     `coach.email` and `coach.phone` follow the access of GET
+         *     /v1/teams/{team_id}/coaches: the account's plan includes the coach
+         *     directory (every paid plan) and the key
+         *     carries the `coach.contact.directory_read` scope, or the key owner's own
+         *     verified player claim allows coach-outreach reads. Contact access is
+         *     decided in the scope of the coach's most recent job. `contacts_included`
+         *     says whether they were released, and `contacts_unavailable_reason` why
+         *     not. Not metered. `on_behalf_of` reads contacts for a managed athlete, as on
+         *     GET /v1/teams/{team_id}/coaches: the key must delegate
+         *     `outreach.coach.read`, and the read is recorded in the athlete's access log.
+         */
+        get: operations["get_coach"];
         put?: never;
         post?: never;
         delete?: never;
@@ -397,6 +435,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coverage/completeness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Game data completeness
+         * @description How complete the game data is, per sport, division and season: games
+         *     scheduled, final, postponed, cancelled and forfeited; how many finals
+         *     have a score, a winner and a box score; how many games have a start
+         *     instant (`start_at`) and how many the source left without a time; when a
+         *     game in the cell last changed (`last_updated`); and the shares of finals
+         *     with a score, winner and box score and of games with a start time.
+         *
+         *     Rows come newest season first. Without `division`, each season also has a
+         *     row with `division` null that counts each game once: a game between two
+         *     divisions is counted in both division rows, so those do not add up to
+         *     the season. Golf, swimming & diving and track & field have no games and
+         *     are listed under `not_applicable` when asked for.
+         *
+         *     The figures are a snapshot: seasons still being played or scheduled are
+         *     recomputed hourly, older seasons daily, and each row's `computed_at` says
+         *     when. A test key gets the sandbox world's figures.
+         */
+        get: operations["get_game_completeness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/divisions": {
         parameters: {
             query?: never;
@@ -452,6 +525,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List public events
+         * @description The change log of everything the API publishes, oldest event first,
+         *     keyset-paged by `seq`. Each entry is one change: its `id` and `data` are
+         *     what the webhook for it delivers, so a poller and a webhook receiver see
+         *     the same events. The log is ordered by commit (`seq` can skip numbers but
+         *     never reorders): a client that has read up to a cursor never later finds
+         *     an older event.
+         *
+         *     To tail the log, read pages until `has_more` is false, keep `next_cursor`
+         *     and send it as `after` on the next poll. Events cover the movement,
+         *     game, award, commitment and portal supply domains your plan includes
+         *     (movements, games and awards on every plan; commitments and portal supply as
+         *     `GET /v1/commitments` and `GET /v1/portal/supply`), recorded from the day the log was switched on;
+         *     earlier history is in the resource endpoints. Events are kept 180 days; an
+         *     older cursor is a 410 `cursor_expired`.
+         *
+         *     With `wait` (up to 30 seconds) a poller that has caught up does not need
+         *     to loop: the request is held until the next matching event is recorded and
+         *     answers with it, so a client sees changes within a moment of them being
+         *     recorded and makes one request per event or per `wait`, not one per
+         *     second.
+         */
+        get: operations["list_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an event
+         * @description One event by its `id` (the webhook's event id). An event of a domain
+         *     your plan does not include, and one past the 180-day retention, is a
+         *     404.
+         */
+        get: operations["get_event"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exports": {
         parameters: {
             query?: never;
@@ -477,8 +611,8 @@ export interface paths {
          *     Players, teams and coaches can be filtered by the school's `country`, by
          *     `school_id`, and by program `status`. Coach exports also accept
          *     `season: "latest"` and `staff_category`. `include_contacts: true` adds the
-         *     published email and phone columns to a coach export. It requires Developer
-         *     Pro or Developer Ultra and `coach.contact.directory_read`.
+         *     published email and phone columns to a coach export. It requires a paid
+         *     plan and `coach.contact.directory_read`.
          *
          *     Every players, teams and coaches row carries `school_id`. A teams row is
          *     also the program's manifest for a coach file: its `status` and, for the
@@ -589,6 +723,10 @@ export interface paths {
          *     box score or play-by-play and carries `dual` and `lines` (each doubles and
          *     singles line) instead. Golf and swimming and diving have no games (their
          *     events are tournaments and meets). Ids come from GET /v1/games.
+         *     `sport`, `gender` and `division` are optional: left out, they are the
+         *     game's own (its sport, and the divisions its two teams play in). Given,
+         *     the game must be in that scope, and a game in another is a 404 that names
+         *     the one it is in.
          */
         get: operations["get_game"];
         put?: never;
@@ -613,8 +751,8 @@ export interface paths {
          *     scope. A rating is strokes per round better than the division's average
          *     round (higher is better) with its standard error; `rank` is the rank
          *     within the division. It is not an official ranking: the Clippd rankings
-         *     are in GET /v1/teams/{team_id}/rankings. Runs are dated (`as_of`); the
-         *     default is the latest.
+         *     are GET /v1/rankings (`ranking_system` 'Clippd'). Runs are dated
+         *     (`as_of`); the default is the latest.
          */
         get: operations["list_golf_ratings"];
         put?: never;
@@ -813,11 +951,17 @@ export interface paths {
         /**
          * Get a person's cross-program career
          * @description A person's full profile via their most recent stint, with the complete
-         *     cross-program career attached. Careers span divisions, so only a sport
-         *     (and optional gender) scope is required.
+         *     cross-program career attached. Careers span divisions, so no division is
+         *     taken. `sport` and `gender` are optional: left out, they are those of the
+         *     person's most recent stint. Given, that stint must be in them, and a person
+         *     whose stint is in another is a 404 that names the one it is in.
          *
          *     An id that was merged into another person returns that person (its `id`
-         *     and `person_id` are the surviving one). A committed athlete who is not on
+         *     and `person_id` are the surviving one), as does an id retired outside a
+         *     merge whose roster rows now belong to one person. A retired id whose rows
+         *     belong to no person, or to several, is a 410 `person_retired` naming the
+         *     rows it held (`player_ids`, `coach_ids`) and the persons they are on now
+         *     (`person_ids`). A committed athlete who is not on
          *     a college roster yet has a person id but no stint: that is a 404
          *     `person_not_on_roster`, and their commitments are at GET
          *     /v1/commitments?person_id=.
@@ -871,8 +1015,10 @@ export interface paths {
          *     name (with a `_not` twin where exclusion makes sense), height through
          *     `height_inches_min` / `height_inches_max`, and every season stat of the
          *     sport through `stats`, keyed by the stat fields GET /v1/filters/catalog
-         *     lists. Results paginate with an opaque `cursor`; pass `next_cursor` back
-         *     to fetch the following page.
+         *     lists. Every player on a roster in the season is returned: those with
+         *     season stats first, in the sort's order, then those who have not played
+         *     yet, with every stat null. Results paginate with an opaque `cursor`; pass
+         *     `next_cursor` back to fetch the following page.
          */
         post: operations["search_players"];
         delete?: never;
@@ -891,8 +1037,10 @@ export interface paths {
         /**
          * Get a player
          * @description Full profile for one player: identity, season stats, accolades, and —
-         *     when the player is linked to a person — their cross-program career. The
-         *     player must be visible in the requested sport/division scope.
+         *     when the player is linked to a person — their cross-program career.
+         *     `sport`, `gender` and `division` are optional: left out, they are the
+         *     player's own. Given, the player must be in that scope, and a player in
+         *     another is a 404 that names the one it is in.
          */
         get: operations["get_player"];
         put?: never;
@@ -914,7 +1062,9 @@ export interface paths {
          * Get a player's season stats
          * @description Season-history view for one player: per-season stat rows and accolades
          *     only (no identity block). Track & field athletes additionally carry a
-         *     `track_performances` list.
+         *     `track_performances` list. `sport`, `gender` and `division` are optional:
+         *     left out, they are the player's own; a player outside a scope that is
+         *     given is a 404 that names the one it is in.
          */
         get: operations["get_player_seasons"];
         put?: never;
@@ -940,37 +1090,10 @@ export interface paths {
          *     (lower is better) or dive `points`, and splits. Course is part of the
          *     event: SCY, SCM and LCM times never compare. `best_only` reads a
          *     personal-best sheet: one row per event. Exhibition swims are included and
-         *     marked `exhibition`.
+         *     marked `exhibition`. `sport`, `gender` and `division` are optional: left
+         *     out, they are the swimmer's own.
          */
         get: operations["get_player_times"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/portal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Transfer portal (verified coach, usage-billed)
-         * @description Live transfer-portal entries for a sport/division, newest first.
-         *
-         *     Requires a paid plan with API billing enabled; no coaching plan is
-         *     needed. Plus and Premium bill each request; Developer Pro and above
-         *     include it. The key must delegate `portal.entry.read`, and
-         *     the current actor must be an active verified coach. `contacts`
-         *     additionally requires the exact `portal.contact.read` scope under the
-         *     same actor policy. Use `since` for incremental polling. An entry with no
-         *     readable `initiated_date` is left out of an `initiated_date` range.
-         */
-        get: operations["list_portal_entries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -998,7 +1121,7 @@ export interface paths {
          *     `in_portal_returning`, minus commitments.
          *
          *     No row names a player: there is no name, class year, entry date or
-         *     per-person id, so nothing here joins to GET /v1/portal or /v1/movements.
+         *     per-person id, so nothing here joins to /v1/movements.
          *     The position group is the roster position's group in team sports and
          *     football, the event group from results in track and field and in
          *     swimming and diving, and the dual-match lineup tier in tennis. Golf has
@@ -1101,6 +1224,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rankings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a national team ranking
+         * @description One release of a national team ranking, whole and in rank order: the
+         *     NCAA's RPI, NET and NPI sheets, the coaches polls, the ITA team rankings
+         *     (tennis), Clippd (golf) and the USCHO poll (ice hockey). By default the
+         *     latest release of the system in each division in scope; `season` picks a
+         *     season's latest and `release_date` one release. `releases` describes the
+         *     release read in each division (date, label, `is_final`, how many teams it
+         *     ranks) and `data` lists its teams by division then rank. The default page
+         *     holds any release whole; when a page is smaller, the cursor keeps reading
+         *     the same releases even if a newer one is published meanwhile. A team's
+         *     rank on every ranking, season by season, is GET
+         *     /v1/teams/{team_id}/rankings.
+         */
+        get: operations["get_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rankings/ita": {
         parameters: {
             query?: never;
@@ -1114,10 +1267,65 @@ export interface paths {
          *     the latest release of the season in each division in scope (or the
          *     release a `season` and `release_date` name), by division then rank. Each
          *     entry carries its release (`release_date`, `is_final`) so a poll and a
-         *     season's final ranking read apart. Team rankings are in
-         *     GET /v1/teams/{team_id}/rankings (`ranking_system` 'ITA').
+         *     season's final ranking read apart. GET /v1/rankings/ita/releases lists
+         *     the releases held. A season or release date with no release in scope is a
+         *     404 (`ranking_release_not_found`) whose `release_dates` are the dates held
+         *     for the season; a team or player filter that matches nobody on a held
+         *     release is an empty page. The ITA team rankings are GET /v1/rankings
+         *     (`ranking_system` 'ITA').
          */
         get: operations["list_ita_rankings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rankings/ita/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List ITA player ranking releases
+         * @description The ITA individual ranking releases held in scope, newest first: each
+         *     singles or doubles release with its date, label, `is_final` and how many
+         *     players or pairs it ranks. The ITA publishes these on dates of their own,
+         *     not the team ranking's (GET /v1/rankings/releases lists those). A
+         *     `release_date` from here, with its `type`, reads that release from
+         *     GET /v1/rankings/ita.
+         */
+        get: operations["list_ita_ranking_releases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rankings/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List national team ranking releases
+         * @description The national team ranking releases held in scope, newest first: each
+         *     poll, weekly sheet and final ranking with its date, label, `is_final` and
+         *     how many teams it ranks. Without `ranking_system` it lists every system,
+         *     so it also answers which rankings a sport and division have. A
+         *     `release_date` from here, with its `ranking_system`, reads that release
+         *     from GET /v1/rankings. The ITA's individual (singles and doubles)
+         *     rankings come out on dates of their own: GET /v1/rankings/ita/releases.
+         */
+        get: operations["list_ranking_releases"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1136,18 +1344,22 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Score a soccer athlete against every program
-         * @description Rank every D1, D2, D3, NAIA and NJCAA soccer program for one athlete,
-         *     from their class, position, home state and club league. It is the score
-         *     Magisterial Recruit shows.
+         * Score an athlete against every program in their sport
+         * @description Rank every D1, D2, D3, NAIA and NJCAA program in the athlete's sport
+         *     (any sport Magisterial Recruit covers), from their class, position, home
+         *     state and, in soccer, club league. It is the score Magisterial Recruit
+         *     shows.
          *
          *     `fit` is 0 to 100: 25% roster room at the position, 45% recruiting
-         *     pipeline from the athlete's state, region and league, 15% nearness to
-         *     home, 10% club level against the program's recent recruits, 5% program
-         *     stability. Each part is relative to the other programs, and a part with
-         *     no data is neutral, so read `components[].measured`. A program with no
-         *     opening expected ranks below every program with one, so `rank` is not
-         *     always the order of `fit`.
+         *     pipeline from the athlete's state, region and (soccer) league, 15%
+         *     nearness to home, 10% club level against the program's recent recruits,
+         *     5% program stability. Each part is relative to the other programs, and a
+         *     part with no data is neutral, so read `components[].measured`. Club level
+         *     is measured in soccer only: no other sport has club league data, so it is
+         *     neutral everywhere else. A sport without positions (golf, tennis,
+         *     swimming) reads room for the whole roster. A program with no opening
+         *     expected ranks below every program with one, so `rank` is not always the
+         *     order of `fit`.
          *
          *     Athletes who share a class, position, home state and league tier get the
          *     same scores: it measures how a program recruits and whether it has room,
@@ -1470,8 +1682,8 @@ export interface paths {
          * @description Coaching staff for one team-season, head coach first. Defaults to the
          *     latest season held; pass `season` for a historical staff. `email` and
          *     `phone` are populated in three cases: the account's plan includes the
-         *     coach directory (Developer Pro, Developer Ultra and Enterprise) and the
-         *     key carries the exact `coach.contact.directory_read` scope; the key
+         *     coach directory (every paid plan) and the key carries the
+         *     `coach.contact.directory_read` scope (new keys carry it by default); the key
          *     owner's own verified player claim allows coach-outreach reads; or
          *     `on_behalf_of` names a managed athlete who authorized the account
          *     (Enterprise). See the Coach contacts section. None of these is metered.
@@ -1480,6 +1692,8 @@ export interface paths {
          *     403 rather than silently returning nulls. `freshness` says when the staff
          *     page was last read; `coverage` says what an empty list means (for example
          *     'not_collected' when we have not read a staff page for this program yet).
+         *     The whole staff comes back unless `limit` is given; with it the list
+         *     paginates with an opaque `cursor`.
          */
         get: operations["get_team_coaches"];
         put?: never;
@@ -1578,7 +1792,17 @@ export interface paths {
         /**
          * Get a team's roster
          * @description Roster for one team-season — identity fields only, never contact info.
-         *     Defaults to the latest season held and paginates with an opaque `cursor`.
+         *     Defaults to the team's current roster: the athletes its roster source lists
+         *     now (`basis` 'listed'), or the season's members where no complete read of it
+         *     is held yet ('season'). Its season is `latest_season`: the one the source
+         *     lists, or without a listing the newest season holding at least half the
+         *     team's usual squad, so that one early arrival is not a roster. A past `season`
+         *     returns everyone who was on the team that season, and so does
+         *     `include_departed=true` (of `season`, or of `latest_season` without one); ask
+         *     for the current roster without `season`, since naming a season that has
+         *     closed asks for its history. Paginates with an opaque `cursor`.
+         *     `latest_season`, `latest_season_count` and `listed_at` describe the current
+         *     roster whichever season is returned.
          *     `freshness` says when the roster page was last read and when the next
          *     check is due; `coverage` says what an empty list means (for example
          *     'not_collected' when we have not read a source for this program yet).
@@ -1645,10 +1869,276 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhook-endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhook endpoints
+         * @description The endpoints the key's owner registered, newest first, whether through
+         *     the API or the console, in every project unless `project_id` narrows it (as
+         *     in the console). Signing secrets are never listed.
+         */
+        get: operations["list_webhook_endpoints"];
+        put?: never;
+        /**
+         * Register a webhook endpoint
+         * @description Register a URL to receive events, and the event types it receives. The
+         *     response carries the signing secret **once**: store it, and verify the
+         *     `Magisterial-Signature` header of every delivery with it (or rotate it
+         *     later). An account holds at most 10 endpoints per person; the URL must be
+         *     https and resolve to a public address.
+         *
+         *     Endpoints made here and in the console are the same: each shows in both. A
+         *     new endpoint is in the project of the key that creates it (Default when the
+         *     key is in none).
+         */
+        post: operations["create_webhook_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhook-endpoints/{endpoint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a webhook endpoint
+         * @description One of your endpoints. Another account's endpoint, and a teammate's, is a 404.
+         */
+        get: operations["get_webhook_endpoint"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook endpoint
+         * @description Delete an endpoint and its delivery history. Deliveries still in the
+         *     retry queue are dropped with it.
+         */
+        delete: operations["delete_webhook_endpoint"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a webhook endpoint
+         * @description Change the URL, the event types, the description, the filters, or pause
+         *     and resume deliveries (`enabled`). Send only what changes. Resuming an
+         *     endpoint that was disabled after repeated failures resets its failure
+         *     count.
+         */
+        patch: operations["update_webhook_endpoint"];
+        trace?: never;
+    };
+    "/v1/webhook-endpoints/{endpoint_id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an endpoint's deliveries
+         * @description The endpoint's deliveries, newest first, keyset-paged: each is one event
+         *     sent to the endpoint, with its status, attempts and the receiver's response
+         *     status. Deliveries are kept 30 days after they finish. A delivery queued by
+         *     a replay carries the `replay_id` that replay returned.
+         */
+        get: operations["list_webhook_deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhook-endpoints/{endpoint_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay events to a webhook endpoint
+         * @description Re-deliver events from the change log (`GET /v1/events`) that this
+         *     endpoint missed: everything after `after` that the endpoint subscribes to,
+         *     that its filters let through, and that your plan includes, oldest first, up
+         *     to `limit` (500 at most). Continue with the returned `next_cursor` while
+         *     `has_more` is true.
+         *
+         *     Each event is delivered again under its **original id** (the envelope `id`
+         *     and `Magisterial-Webhook-Id`), so a receiver that already handled it
+         *     dedupes on the id as it does for a retry. Replayed deliveries also carry
+         *     `Magisterial-Webhook-Replay: <replay_id>`; replaying the same range twice is
+         *     allowed and queues a second set under a new `replay_id`.
+         *
+         *     Only types in the change log can be replayed (movements, commitments,
+         *     portal supply): `alert.triggered` and `query.completed` are not.
+         */
+        post: operations["replay_webhook_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhook-endpoints/{endpoint_id}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate a webhook signing secret
+         * @description Mint a new signing secret and return it **once**. With `overlap_seconds`
+         *     the old secret keeps signing alongside the new one until the window closes:
+         *     each delivery then carries both signatures in `Magisterial-Signature`
+         *     (`t=<ts>,v1=<new>,v1=<old>`), and a receiver accepts it when any `v1`
+         *     matches the secret it holds, so it can switch over without dropping events.
+         *     The default, 0, replaces the secret at once.
+         */
+        post: operations["rotate_webhook_endpoint_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhook-endpoints/{endpoint_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test event to a webhook endpoint
+         * @description Send a sample event now. `ping` (the default) always works; any other
+         *     type must be one the endpoint subscribes to, and is built by the code that
+         *     builds the real event from fixture data, flagged `"test": true`. The
+         *     response is the queued delivery: read its outcome from
+         *     `GET /v1/webhook-endpoints/{id}/deliveries`.
+         */
+        post: operations["test_webhook_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Accolade
+         * @description A player's honors and the count of each kind. A key is absent when the
+         *     count or the list behind it is not held. `season` is the stored record's
+         *     own marker ('accolades'), not a season year, so it has no `season_label`;
+         *     each honor's year is in `items`.
+         */
+        Accolade: {
+            /**
+             * Conference Accolades Other
+             * @description Other conference honors (all-conference teams).
+             */
+            conference_accolades_other?: number | null;
+            /**
+             * Conference Accolades Poty
+             * @description Conference player-of-the-year honors.
+             */
+            conference_accolades_poty?: number | null;
+            /**
+             * Items
+             * @description Each honor, newest year first, unknown years last.
+             */
+            items?: components["schemas"]["AccoladeItem"][] | null;
+            /**
+             * National Accolades
+             * @description National honors (All-American and the national trophies).
+             */
+            national_accolades?: number | null;
+            /**
+             * Regional Accolades
+             * @description All-Region honors.
+             */
+            regional_accolades?: number | null;
+            /**
+             * Season
+             * @description The record's marker, 'accolades'; not a season year.
+             */
+            season?: string | null;
+            /**
+             * Total Accolades
+             * @description Every honor in `items`.
+             */
+            total_accolades?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * AccoladeItem
+         * @description One honor, as the program published it. On the player's merged list
+         *     each item also carries `team`, the school the honor was earned at.
+         */
+        AccoladeItem: {
+            /**
+             * Is Poty
+             * @description True for a player-of-the-year honor.
+             */
+            is_poty?: boolean | null;
+            /**
+             * Level
+             * @description The level within the honor, e.g. 'First Team'; null when there is none.
+             */
+            level?: string | null;
+            /**
+             * Organization
+             * @description Who gives it, e.g. 'NESCAC'; null when none is named.
+             */
+            organization?: string | null;
+            /**
+             * Team
+             * @description Merged list only: the school the honor was earned at.
+             */
+            team?: string | null;
+            /**
+             * Text
+             * @description The honor, e.g. 'All-NESCAC First Team'.
+             */
+            text?: string | null;
+            /**
+             * Tier
+             * @description 'national', 'regional', 'conference' or 'other'.
+             */
+            tier?: string | null;
+            /**
+             * Title
+             * @description The honor's name without its level, e.g. 'All-NESCAC'.
+             */
+            title?: string | null;
+            /**
+             * Year
+             * @description The year the honor names; null when it names none.
+             */
+            year?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * AlertCreateRequest
          * @description Body for POST /v1/alerts (usage-billed per active alert per month).
@@ -1693,7 +2183,7 @@ export interface components {
             };
             /**
              * Gender
-             * @description 'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.
+             * @description 'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.
              */
             gender?: string | null;
             /**
@@ -1740,13 +2230,8 @@ export interface components {
             id: number;
             /** Matched At */
             matched_at?: string | null;
-            /**
-             * Player
-             * @description Matched portal player: name, team, division, sport_path, status, is_grad_transfer.
-             */
-            player?: {
-                [key: string]: unknown;
-            };
+            /** @description Matched portal player: name, team, division, sport_path, status, is_grad_transfer. */
+            player?: components["schemas"]["AlertMatchPlayer"];
         };
         /**
          * AlertMatchListResponse
@@ -1755,6 +2240,33 @@ export interface components {
         AlertMatchListResponse: {
             /** Data */
             data: components["schemas"]["AlertMatchEntry"][];
+        };
+        /**
+         * AlertMatchPlayer
+         * @description The portal athlete a match is about. An empty object when the portal
+         *     entry is no longer held.
+         */
+        AlertMatchPlayer: {
+            /** Division */
+            division?: string | null;
+            /** Is Grad Transfer */
+            is_grad_transfer?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Sport Path */
+            sport_path?: string | null;
+            /**
+             * Status
+             * @description NCAA record status, e.g. 'INC' (active).
+             */
+            status?: string | null;
+            /**
+             * Team
+             * @description Current school (matched name when resolved).
+             */
+            team?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * AlertSummary
@@ -2349,6 +2861,120 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * CareerStint
+         * @description One school of a player's career. The stint's own profile, honors and
+         *     seasons: what the athlete was at that school, never contact fields. A key
+         *     is absent when the stint holds nothing for it.
+         */
+        CareerStint: {
+            /**
+             * Accolades
+             * @description This stint's own honors.
+             */
+            accolades?: components["schemas"]["Accolade"][] | null;
+            /** Bio Url */
+            bio_url?: string | null;
+            /** Class Level */
+            class_level?: string | null;
+            /**
+             * Class Redshirt
+             * @description True when set; absent otherwise.
+             */
+            class_redshirt?: boolean | null;
+            /**
+             * Class Year
+             * @description As that school's roster publishes it.
+             */
+            class_year?: string | null;
+            /** Conference */
+            conference?: string | null;
+            /** Division */
+            division?: string | null;
+            /** Headshot Url */
+            headshot_url?: string | null;
+            /** Height */
+            height?: string | null;
+            /**
+             * Is Current
+             * @description True for the newest school.
+             */
+            is_current?: boolean | null;
+            /**
+             * Is Primary
+             * @description True for the stint the person record is anchored on.
+             */
+            is_primary?: boolean | null;
+            /** Jersey Number */
+            jersey_number?: string | null;
+            /**
+             * Latest Season
+             * @description The newest roster season held.
+             */
+            latest_season?: string | null;
+            /**
+             * Latest Season Label
+             * @description `latest_season` as it is read for the sport.
+             */
+            latest_season_label?: string | null;
+            /**
+             * Player Id
+             * @description The player record for this stint; GET /v1/players/{player_id}.
+             */
+            player_id?: number | null;
+            /**
+             * Position
+             * @description As that school's roster publishes it.
+             */
+            position?: string | null;
+            /** Position Codes */
+            position_codes?: string[] | null;
+            /**
+             * Region
+             * @description The stint's team region, for NJCAA and NCCAA teams, e.g. 'NJCAA Region IV'; null for every other team.
+             */
+            region?: string | null;
+            /**
+             * Roster Seasons
+             * @description This stint's roster seasons, newest first.
+             */
+            roster_seasons?: components["schemas"]["RosterSeason"][] | null;
+            /**
+             * Season Stats
+             * @deprecated
+             * @description Deprecated, removed on 2027-01-12: use `stats_by_season` and `stats_totals`.
+             */
+            season_stats?: unknown;
+            /**
+             * Seasons
+             * @description The seasons with stats at this school, oldest first.
+             */
+            seasons?: string[] | null;
+            /**
+             * Stats By Season
+             * @description One entry per season at this school, newest first.
+             */
+            stats_by_season?: components["schemas"]["PlayerSeasonStats"][] | null;
+            /**
+             * Stats Totals
+             * @description Totals across this stint's `stats_by_season`. Same fields as a season's `stats`.
+             */
+            stats_totals?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Team
+             * @description The stint's school name.
+             */
+            team?: string | null;
+            /**
+             * Team Id
+             * @description The stint's team; GET /v1/teams/{team_id}.
+             */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * ClassStanding
          * @description The class the program published, read: the same reading the filters
          *     use. `class_year_published` beside it is the string itself.
@@ -2433,6 +3059,139 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * CoachDetail
+         * @description One coach: identity, the full cross-school career (one entry per
+         *     program, newest first), and the playing career when the same person
+         *     played.
+         */
+        CoachDetail: {
+            /**
+             * Career
+             * @description One entry per program, with its seasons and bio roles.
+             */
+            career?: {
+                [key: string]: unknown;
+            }[] | null;
+            coach?: components["schemas"]["CoachIdentity"] | null;
+            /**
+             * Contacts Included
+             * @description GET /v1/coaches/{coach_id} only: whether `coach.email` and `coach.phone` were released to this key. Absent on the app and MCP cards.
+             */
+            contacts_included?: boolean | null;
+            /**
+             * Contacts Unavailable Reason
+             * @description GET /v1/coaches/{coach_id} only: why contacts are withheld (`plan_required` or `key_scope_required`); null when included.
+             */
+            contacts_unavailable_reason?: string | null;
+            /**
+             * Player Ref
+             * @description Reference to the newest player stint.
+             */
+            player_ref?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Playing Career
+             * @description The person's player stints; absent when they never played on a roster we hold.
+             */
+            playing_career?: {
+                [key: string]: unknown;
+            }[] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * CoachIdentity
+         * @description Who the coach is, and the job the card leads with (their most recent).
+         */
+        CoachIdentity: {
+            /**
+             * Announced On
+             * @description Day the school announced this coach in the job they hold now, when we read the announcement (tracked since December 2026).
+             */
+            announced_on?: string | null;
+            /**
+             * Announcement Url
+             * @description The school's announcement, or the news report of it.
+             */
+            announcement_url?: string | null;
+            /** Bio Text */
+            bio_text?: string | null;
+            /** Bio Url */
+            bio_url?: string | null;
+            /**
+             * Coach Id
+             * @description Same as `id`.
+             */
+            coach_id?: number | null;
+            /** Coach Name */
+            coach_name?: string | null;
+            /** Conference */
+            conference?: string | null;
+            /**
+             * Email
+             * @description Only present when the viewer's plan includes coach contacts for the sport.
+             */
+            email?: string | null;
+            /**
+             * Email Bounced
+             * @description True when mail to `email` came back because the mailbox does not exist. Treat the address as dead until it changes. Released with `email`.
+             */
+            email_bounced?: boolean | null;
+            /**
+             * Email Confirmed At
+             * @description When `email` was last confirmed: the school's staff page listed it, an official page published it, or mail to it was delivered. Null when never confirmed, or when it has bounced since. Released with `email`.
+             */
+            email_confirmed_at?: string | null;
+            /** Headshot Url */
+            headshot_url?: string | null;
+            /**
+             * Id
+             * @description coaches_v2.id.
+             */
+            id?: number | null;
+            /** Is Head Coach */
+            is_head_coach?: boolean | null;
+            /**
+             * Is Verified
+             * @description A verified coach claim exists for this person.
+             */
+            is_verified?: boolean | null;
+            /** Logo Url */
+            logo_url?: string | null;
+            /**
+             * Person Id
+             * @description The person this coach row is linked to, if any.
+             */
+            person_id?: number | null;
+            /**
+             * Phone
+             * @description Only present when the viewer's plan includes coach contacts for the sport.
+             */
+            phone?: string | null;
+            /**
+             * Role
+             * @description Title in the most recent job.
+             */
+            role?: string | null;
+            /**
+             * Season
+             * @description Season of the most recent job.
+             */
+            season?: string | null;
+            /** Sport Path */
+            sport_path?: string | null;
+            /** Team Division */
+            team_division?: string | null;
+            /**
+             * Team Name
+             * @description School of the most recent job.
+             */
+            team_name?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * CoachStaffChange
          * @description One program in GET /v1/coaches/changes: the program as GET /v1/teams
          *     lists it and its coaching staff as GET /v1/teams/{team_id}/coaches
@@ -2456,6 +3215,11 @@ export interface components {
              * @description Season of `staff`: the latest held. Null when no staff is held.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /**
              * Staff
              * @description The staff for `season`, head coach first, narrowed by `staff_category` when the request passed it. `email` and `phone` follow `contacts_included`.
@@ -2669,9 +3433,19 @@ export interface components {
              * @description The program's current region, for NJCAA and NCCAA programs: 'NJCAA Region IV'. Read live like `conference`; null for every other program, and in change-log entries and webhooks, which carry the commitment as published.
              */
             region?: string | null;
+            /**
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`, the one school shape every endpoint uses.
+             */
             school: components["schemas"]["CommitmentSchool"];
-            /** School Id */
+            /**
+             * School Id
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`.
+             */
             school_id?: number | null;
+            /** @description The committed program's school, as GET /v1/schools/{school_id} and a team's `school` return it. The name, logo and state are read live, like `school`. */
+            school_ref?: components["schemas"]["SchoolRef"] | null;
             /** Sources */
             sources: components["schemas"]["CommitmentSourceRef"][];
             /**
@@ -2691,9 +3465,12 @@ export interface components {
             status: string;
             /**
              * Team Id
-             * @description The committed program: GET /v1/teams/{team_id}.
+             * @deprecated
+             * @description The committed program: GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.
              */
             team_id: number;
+            /** @description The committed program: id, name, logo, sport and division. */
+            team_ref?: components["schemas"]["TeamRef"] | null;
         };
         /**
          * CommitmentPage
@@ -2829,6 +3606,134 @@ export interface components {
              */
             status: string;
         };
+        /**
+         * CompletenessRow
+         * @description One sport's games in one division and season.
+         */
+        CompletenessRow: {
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Computed At
+             * Format: date-time
+             * @description When these figures were computed.
+             */
+            computed_at: string;
+            /**
+             * Division
+             * @description Division code. Null: every division together, each game counted once (per-division rows count a cross-division game in each of its divisions).
+             */
+            division: string | null;
+            /**
+             * Exhibitions
+             * @description Games marked exhibition (any status).
+             */
+            exhibitions: number;
+            /**
+             * Final
+             * @description Games played to a result.
+             */
+            final: number;
+            /**
+             * Final Level Score
+             * @description Scored finals with a level score (a tie in most sports).
+             */
+            final_level_score: number;
+            /**
+             * Final Winner Missing
+             * @description Scored finals with unequal scores and no winning team named; mostly a side we have not matched to a program.
+             */
+            final_winner_missing: number;
+            /**
+             * Final With Box Score
+             * @description Finals with a team box score (tennis: with line results).
+             */
+            final_with_box_score: number;
+            /**
+             * Final With Score
+             * @description Finals with both teams' scores.
+             */
+            final_with_score: number;
+            /**
+             * Final With Winner
+             * @description Finals naming the winning team.
+             */
+            final_with_winner: number;
+            /** Forfeit */
+            forfeit: number;
+            /**
+             * Games
+             * @description Games held, every status.
+             */
+            games: number;
+            /**
+             * Gender
+             * @description 'men' or 'women'.
+             */
+            gender: string;
+            /**
+             * Last Updated
+             * @description When a game in this cell last changed.
+             */
+            last_updated: string | null;
+            /**
+             * Other Status
+             * @description Games with no status or one outside the five above.
+             */
+            other_status: number;
+            /** Postponed */
+            postponed: number;
+            /**
+             * Scheduled
+             * @description Games not yet played.
+             */
+            scheduled: number;
+            /**
+             * Season
+             * @description Season label: the year the season ends.
+             */
+            season: string;
+            /**
+             * Share Final With Box Score
+             * @description final_with_box_score / final.
+             */
+            share_final_with_box_score: number | null;
+            /**
+             * Share Final With Score
+             * @description final_with_score / final; null with no finals.
+             */
+            share_final_with_score: number | null;
+            /**
+             * Share Final With Winner
+             * @description final_with_winner / final.
+             */
+            share_final_with_winner: number | null;
+            /**
+             * Share With Start At
+             * @description with_start_at / games.
+             */
+            share_with_start_at: number | null;
+            /**
+             * Sport
+             * @description Sport key, e.g. 'baseball'.
+             */
+            sport: string;
+            /**
+             * Start Time Known
+             * @description Games whose source published a start time.
+             */
+            start_time_known: number;
+            /**
+             * Start Time Not Published
+             * @description Games whose source was read and gave no usable time (TBA or none).
+             */
+            start_time_not_published: number;
+            /**
+             * With Start At
+             * @description Games with a start instant (start_at), any status.
+             */
+            with_start_at: number;
+        };
         /** DiscoveryCandidate */
         DiscoveryCandidate: {
             /** All Team Ids */
@@ -2896,6 +3801,35 @@ export interface components {
             team_id: number;
         };
         /**
+         * DiveBest
+         * @description An athlete's best score in one diving event, on one board, over one
+         *     dive count. 6-dive and 11-dive scores never compare.
+         */
+        DiveBest: {
+            /**
+             * Board
+             * @description '1m', '3m' or 'platform'.
+             */
+            board?: string | null;
+            /**
+             * Dives
+             * @description 6 or 11: the number of dives the score covers.
+             */
+            dives?: number | null;
+            /**
+             * Event Code
+             * @description Event code, e.g. 'SCY-3M'.
+             */
+            event_code?: string | null;
+            /**
+             * Points
+             * @description The score.
+             */
+            points?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * Eligibility
          * @description Seasons of eligibility the athlete has left after `as_of_season`, read
          *     from their whole career under their governing body's rules. A reading,
@@ -2907,9 +3841,7 @@ export interface components {
              * Alternatives
              * @description Other readings worth knowing: the other NCAA model, a pending rule (NAIA's five-season vote), or a two-year athlete's reading if they move to NCAA Division I.
              */
-            alternatives?: {
-                [key: string]: unknown;
-            }[];
+            alternatives?: components["schemas"]["EligibilityAlternative"][];
             /**
              * As Of Season
              * @description The latest season the reading counts.
@@ -2941,6 +3873,33 @@ export interface components {
             rules_version: number;
             /** @description Seasons left after `as_of_season`, as a range. */
             seasons_remaining: components["schemas"]["SeasonsRemaining"];
+        };
+        /**
+         * EligibilityAlternative
+         * @description Another reading of the same athlete. A reading under a rule that is not
+         *     the headline one carries `regime`, `label` and `seasons_remaining`
+         *     ([min, max]); a reading that only applies after a move (a two-year
+         *     athlete who transfers to NCAA Division I) also carries `if`, a sentence
+         *     naming the condition.
+         */
+        EligibilityAlternative: {
+            /**
+             * Label
+             * @description The rule's name, as GET /v1/eligibility/rules gives it.
+             */
+            label?: string | null;
+            /**
+             * Regime
+             * @description The rule the reading uses; the values GET /v1/eligibility/rules lists.
+             */
+            regime?: string | null;
+            /**
+             * Seasons Remaining
+             * @description Seasons left under this reading, as [min, max].
+             */
+            seasons_remaining?: number[] | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * EligibilityRule
@@ -2981,6 +3940,79 @@ export interface components {
             data: components["schemas"]["EligibilityRule"][];
             /** Rules Version */
             rules_version: number;
+        };
+        /**
+         * EventEntry
+         * @description One entry of the public change log.
+         * @example {
+         *       "created_at": "2026-12-07T15:04:05.123456Z",
+         *       "data": {
+         *         "changed": [
+         *           "status"
+         *         ],
+         *         "commitment": {
+         *           "id": 17
+         *         },
+         *         "revision": 2
+         *       },
+         *       "id": "3f0c6a52-2c1e-5c1b-9d0e-6a1b8f6a3b11",
+         *       "seq": 1042,
+         *       "type": "commitment.updated"
+         *     }
+         */
+        EventEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the event was recorded.
+             */
+            created_at: string;
+            /**
+             * Data
+             * @description Exactly the `data` object the webhook for this event carries.
+             */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * @description The event id the webhook for this event carries (`Magisterial-Webhook-Id`); the same id on every delivery of it.
+             */
+            id: string;
+            /**
+             * Seq
+             * @description Position in the log. Strictly increasing in commit order (values can skip, never reorder): a reader that has seen `seq` N never later finds an event below N.
+             */
+            seq: number;
+            /**
+             * Type
+             * @description Event type, e.g. 'player_movement.published' or 'portal_supply.changed'.
+             * @example commitment.updated
+             */
+            type: string;
+        };
+        /**
+         * EventPage
+         * @description One page of the change log, oldest event first. `next_cursor` names the
+         *     last event returned (or echoes the `after` that was sent when the page is
+         *     empty): pass it as `after` to continue, now or after `has_more` is false,
+         *     to read what is appended later.
+         */
+        EventPage: {
+            /** Data */
+            data: components["schemas"]["EventEntry"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
         };
         /**
          * ExportCreateRequest
@@ -3054,12 +4086,12 @@ export interface components {
             format: string;
             /**
              * Gender
-             * @description 'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.
+             * @description 'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.
              */
             gender?: string | null;
             /**
              * Include Contacts
-             * @description Coaches only. Developer Pro or Developer Ultra and the coach.contact.directory_read key scope are required. Appends the coach's published email and phone to the rows selected by the filters.
+             * @description Coaches only. A paid plan and the coach.contact.directory_read key scope are required. Appends the coach's published email and phone to the rows selected by the filters.
              * @default false
              */
             include_contacts: boolean;
@@ -4190,6 +5222,138 @@ export interface components {
             observed_at?: string | null;
         };
         /**
+         * GameCompletenessPage
+         * @description GET /v1/coverage/completeness: one page of per sport, division and
+         *     season completeness rows (api/services/game_completeness.py, the same
+         *     figures the MCP tool get_data_completeness returns).
+         */
+        GameCompletenessPage: {
+            /** Data */
+            data: components["schemas"]["CompletenessRow"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
+            /**
+             * Not Applicable
+             * @description Sports asked for that have no games: golf (tournaments), swimming and diving (meets), track and field (meets and marks).
+             */
+            not_applicable?: components["schemas"]["SportWithoutGames"][];
+            /**
+             * Pending
+             * @description Sport paths whose figures are being computed for the first time; ask again in a few minutes.
+             */
+            pending?: string[];
+            /**
+             * Total Rows
+             * @description Rows the filters name, across every page.
+             */
+            total_rows: number;
+        };
+        /**
+         * GameDetail
+         * @description Everything held for a game. `game` is always present; the rest appears
+         *     only where held, and the extras vary by sport: soccer and basketball add
+         *     `shots`, football `drives`, ice hockey `penalties`, basketball
+         *     `team_scoring_attribution`, and a tennis
+         *     dual has no box score or play-by-play and carries `dual` (how the dual is
+         *     scored) and `lines` (each doubles and singles line) instead.
+         */
+        GameDetail: {
+            /**
+             * Drives
+             * @description Football only.
+             */
+            drives?: components["schemas"]["GameDrive"][] | null;
+            /**
+             * Dual
+             * @description Tennis duals only: how the dual is scored (`scoring_format`, `doubles_scoring`, ...).
+             */
+            dual?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The fixture, as GET /v1/games lists it. */
+            game?: components["schemas"]["GameFixture"] | null;
+            /**
+             * Lines
+             * @description Tennis duals only: each doubles and singles line with its home-perspective set scores.
+             */
+            lines?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Penalties
+             * @description Ice hockey only: each penalty.
+             */
+            penalties?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Play By Play
+             * @description The plays, in order.
+             */
+            play_by_play?: components["schemas"]["GamePlay"][] | null;
+            /**
+             * Player Stats
+             * @description Every player's box score line.
+             */
+            player_stats?: components["schemas"]["GamePlayerStatsRow"][] | null;
+            /**
+             * Recaps
+             * @description Each side's game recap, when published.
+             */
+            recaps?: components["schemas"]["GameRecap"][] | null;
+            /**
+             * Shots
+             * @description Soccer and basketball: every located shot, in order. Empty when the game has no shot chart.
+             */
+            shots?: components["schemas"]["GameShot"][] | null;
+            /**
+             * Team Scoring Attribution
+             * @description Basketball only.
+             */
+            team_scoring_attribution?: components["schemas"]["GameTeamScoring"][] | null;
+            /**
+             * Team Stats
+             * @description Both sides' team box scores.
+             */
+            team_stats?: components["schemas"]["GameTeamStatsRow"][] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GameDrive
+         * @description Football only.
+         */
+        GameDrive: {
+            /** Drive Number */
+            drive_number?: number | null;
+            /** End Yardline */
+            end_yardline?: string | null;
+            /** Plays */
+            plays?: number | null;
+            /** Result */
+            result?: string | null;
+            /** Start Yardline */
+            start_yardline?: string | null;
+            /** Team Id */
+            team_id?: number | null;
+            /** Time Of Possession Seconds */
+            time_of_possession_seconds?: number | null;
+            /** Yards */
+            yards?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * GameFixture
          * @description One game as listed by GET /v1/games — a side-anchored fixture (home/away,
          *     never perspective-relative). A game between teams in different divisions is
@@ -4197,6 +5361,7 @@ export interface components {
          * @example {
          *       "attendance": 650,
          *       "away_conference_record": "4-2-0",
+         *       "away_is_exhibition": false,
          *       "away_period_scores": [
          *         0,
          *         1
@@ -4209,6 +5374,7 @@ export interface components {
          *       "game_date": "2025-10-18",
          *       "game_time": "1:00 PM",
          *       "home_conference_record": "5-1-0",
+         *       "home_is_exhibition": false,
          *       "home_period_scores": [
          *         1,
          *         1
@@ -4218,6 +5384,7 @@ export interface components {
          *       "home_team_name": "Amherst",
          *       "home_team_record": "9-2-1",
          *       "id": 48213,
+         *       "is_exhibition": false,
          *       "location": "Amherst, MA",
          *       "neutral_site": false,
          *       "season": "2025",
@@ -4233,17 +5400,39 @@ export interface components {
             attendance?: number | null;
             /** Away Conference Record */
             away_conference_record?: string | null;
-            /** Away Period Scores */
-            away_period_scores?: unknown | null;
+            /**
+             * Away Is Exhibition
+             * @description The away team's, as `home_is_exhibition`.
+             * @default false
+             */
+            away_is_exhibition: boolean;
+            /**
+             * Away Period Scores
+             * @description The away side's, as `home_period_scores`.
+             */
+            away_period_scores?: (number | null)[] | null;
             /** Away Score */
             away_score?: number | null;
-            /** Away Team Id */
+            /**
+             * Away Team Id
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `away_team_ref`.
+             */
             away_team_id?: number | null;
-            /** Away Team Name */
+            /**
+             * Away Team Name
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `away_team_ref`.
+             */
             away_team_name?: string | null;
             /** Away Team Record */
             away_team_record?: string | null;
-            /** Boxscore Url */
+            /** @description The away team, as `home_team_ref`. */
+            away_team_ref?: components["schemas"]["TeamRef"] | null;
+            /**
+             * Boxscore Url
+             * @description The source's box score page, where it has one. A game can have a box score and no page (`has_boxscore` on GET /v1/games asks for the box score itself).
+             */
             boxscore_url?: string | null;
             /**
              * Game Date
@@ -4258,29 +5447,48 @@ export interface components {
             /** Home Conference Record */
             home_conference_record?: string | null;
             /**
-             * Home Period Scores
-             * @description Line score by period/segment.
+             * Home Is Exhibition
+             * @description True when the home team does not count this game in its record.
+             * @default false
              */
-            home_period_scores?: unknown | null;
+            home_is_exhibition: boolean;
+            /**
+             * Home Period Scores
+             * @description The home side's score in each period or segment, in order: halves, quarters, innings, sets, then any overtime. An entry is null when that segment has no score: a half-inning the side did not bat (the home side in the last inning of a game it already led), or a segment the source lists without its points. Null when the source published no per-segment score for this side.
+             */
+            home_period_scores?: (number | null)[] | null;
             /** Home Score */
             home_score?: number | null;
             /**
              * Home Team Id
-             * @description Team id; use with GET /v1/teams/{team_id}.
+             * @deprecated
+             * @description Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `home_team_ref`.
              */
             home_team_id?: number | null;
-            /** Home Team Name */
+            /**
+             * Home Team Name
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `home_team_ref`.
+             */
             home_team_name?: string | null;
             /**
              * Home Team Record
              * @description Record at time of game.
              */
             home_team_record?: string | null;
+            /** @description The home team: id, name, logo, sport and division. Null when the home team is not one we track (`home_team_id` is null). */
+            home_team_ref?: components["schemas"]["TeamRef"] | null;
             /**
              * Id
              * @description Game id; use with GET /v1/games/{game_id}.
              */
             id?: number | null;
+            /**
+             * Is Exhibition
+             * @description True when the game is an exhibition for both sides. The two schools can disagree: a college's exhibition can count for its opponent. To count a team's record, leave out the games where its own side's flag is true.
+             * @default false
+             */
+            is_exhibition: boolean;
             /** Location */
             location?: string | null;
             /** Neutral Site */
@@ -4290,6 +5498,11 @@ export interface components {
              * @description Championship year, e.g. '2025'.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /**
              * Sport Path
              * @description Gendered sport key, e.g. 'mens-soccer'.
@@ -4302,14 +5515,22 @@ export interface components {
             start_at?: string | null;
             /**
              * Status
-             * @description scheduled | final | postponed | cancelled | forfeit
+             * @description scheduled | final | postponed | cancelled | forfeit. A documented vocabulary, not an enforced one: read an unlisted value as 'not one of these'.
+             * @example scheduled
+             * @example final
+             * @example postponed
+             * @example cancelled
+             * @example forfeit
              */
             status?: string | null;
             /** Venue */
             venue?: string | null;
+            /** @description The winning team, the same object as `home_team_ref` or `away_team_ref`. Null for ties, games not final and untracked winners. */
+            winner_ref?: components["schemas"]["TeamRef"] | null;
             /**
              * Winner Team Id
-             * @description Null for ties (or an untracked winner).
+             * @deprecated
+             * @description Null for ties (or an untracked winner). Deprecated (announced, no removal date yet): read `winner_ref`.
              */
             winner_team_id?: number | null;
         };
@@ -4334,24 +5555,240 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
+         * GamePlay
+         * @description One play. The columns a sport records (participants, runners, fielders,
+         *     shot or pitch detail) vary by sport and pass through under their names;
+         *     `raw_text` is always the source's own line.
+         */
+        GamePlay: {
+            /** Away Score */
+            away_score?: number | null;
+            /** Clock Seconds */
+            clock_seconds?: number | null;
+            /**
+             * Drive Number
+             * @description Football: the drive the play belongs to; see `drives`.
+             */
+            drive_number?: number | null;
+            /** Event Type */
+            event_type?: string | null;
+            /**
+             * Extras Json
+             * @description Qualifiers a sport records beyond its columns.
+             */
+            extras_json?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Home Score
+             * @description Score after the play.
+             */
+            home_score?: number | null;
+            /** Period */
+            period?: number | null;
+            /** Raw Text */
+            raw_text?: string | null;
+            /**
+             * Seq
+             * @description Order within the game.
+             */
+            seq?: number | null;
+            /** Team Id */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GamePlayerStatsRow
+         * @description One player's box score line. The stat columns are the sport's own and
+         *     vary by sport; they pass through under their column names.
+         */
+        GamePlayerStatsRow: {
+            /** Is Starter */
+            is_starter?: boolean | null;
+            /** Jersey Number */
+            jersey_number?: string | null;
+            /**
+             * Player Id
+             * @description Our player record when the line was matched to one.
+             */
+            player_id?: number | null;
+            /**
+             * Player Name
+             * @description As the box score printed it.
+             */
+            player_name?: string | null;
+            /**
+             * Side
+             * @description 'home' or 'away'.
+             */
+            side?: string | null;
+            /**
+             * Team Id
+             * @description The player's team.
+             */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** GameRecap */
+        GameRecap: {
+            /**
+             * Perspective
+             * @description 'home', 'away' or 'neutral'.
+             */
+            perspective?: string | null;
+            /** Recap Text */
+            recap_text?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Team Id
+             * @description Whose write-up it is.
+             */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GameShot
+         * @description One located shot. Coordinates are percentages of the playing area, turned
+         *     so that both teams attack the same way. The columns past these vary by
+         *     sport and pass through under their names (soccer: `on_target`, `is_goal`,
+         *     `goal_mouth_zone`).
+         */
+        GameShot: {
+            /**
+             * Assist Player Name
+             * @description Basketball.
+             */
+            assist_player_name?: string | null;
+            /**
+             * Attack X Pct
+             * @description 0 to 100 along the playing area, toward the goal attacked.
+             */
+            attack_x_pct?: number | null;
+            /**
+             * Attack Y Pct
+             * @description 0 to 100 across the playing area.
+             */
+            attack_y_pct?: number | null;
+            /** Away Score */
+            away_score?: number | null;
+            /**
+             * Clock
+             * @description The clock as the chart printed it.
+             */
+            clock?: string | null;
+            /**
+             * Distance Ft
+             * @description Basketball.
+             */
+            distance_ft?: number | null;
+            /**
+             * Home Score
+             * @description Score after the shot.
+             */
+            home_score?: number | null;
+            /**
+             * Is Three
+             * @description Basketball.
+             */
+            is_three?: boolean | null;
+            /**
+             * Made
+             * @description Basketball.
+             */
+            made?: boolean | null;
+            /** Period */
+            period?: number | null;
+            /**
+             * Player Id
+             * @description Our player record when the shooter was matched to one.
+             */
+            player_id?: number | null;
+            /**
+             * Player Name
+             * @description As the chart printed it.
+             */
+            player_name?: string | null;
+            /**
+             * Points
+             * @description Basketball: the shot's value.
+             */
+            points?: number | null;
+            /**
+             * Seq
+             * @description Order within the game.
+             */
+            seq?: number | null;
+            /**
+             * Shot Type
+             * @description Basketball.
+             */
+            shot_type?: string | null;
+            /**
+             * Side
+             * @description The shooting side: 'home' or 'away'.
+             */
+            side?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * GameSummary
          * @description A game with everything held for it, passed through under `detail`:
          *     the fixture (`detail.game`), team/player box scores, play-by-play, and
          *     (where covered) drives and recaps. Per-sport shapes vary.
          */
         GameSummary: {
-            /**
-             * Detail
-             * @description Complete game payload: `game` (the fixture), `team_stats`, `player_stats`, `play_by_play`, and per-sport extras (drives, recaps). Shape varies by sport: ice hockey adds `penalties`; a tennis dual has no box score or play-by-play and carries `dual` (how the dual is scored) and `lines` (each doubles and singles line with its set scores) instead. Golf and swimming and diving are tournaments and meets, not head-to-head games, so they have no game ids.
-             */
-            detail?: {
-                [key: string]: unknown;
-            };
+            /** @description Complete game payload: `game` (the fixture), `team_stats`, `player_stats`, `play_by_play`, and per-sport extras (drives, recaps). Shape varies by sport: soccer and basketball add `shots`; ice hockey adds `penalties`; a tennis dual has no box score or play-by-play and carries `dual` (how the dual is scored) and `lines` (each doubles and singles line with its set scores) instead. Golf and swimming and diving are tournaments and meets, not head-to-head games, so they have no game ids. */
+            detail?: components["schemas"]["GameDetail"];
             /**
              * Id
              * @description Game id as requested.
              */
-            id?: unknown | null;
+            id?: number | null;
+        };
+        /**
+         * GameTeamScoring
+         * @description Basketball only: points the play-by-play credits to the team itself
+         *     rather than a player, with the plays behind them.
+         */
+        GameTeamScoring: {
+            /** Player Box Points */
+            player_box_points?: number | null;
+            /** Source Events */
+            source_events?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Team Credited Points */
+            team_credited_points?: number | null;
+            /** Team Id */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GameTeamStatsRow
+         * @description One side's team box score. The stat columns are the sport's own and
+         *     vary by sport; they pass through under their column names.
+         */
+        GameTeamStatsRow: {
+            /**
+             * Side
+             * @description 'home' or 'away'.
+             */
+            side?: string | null;
+            /**
+             * Team Id
+             * @description The team; GET /v1/teams/{team_id}.
+             */
+            team_id?: number | null;
+            /** Team Name */
+            team_name?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * GolfPlayerResult
@@ -4409,8 +5846,7 @@ export interface components {
          * GolfRatingEntry
          * @description One player or team on magisterial's golf rating: our own head-to-head
          *     model over every round we hold, not an official ranking. The Clippd
-         *     rankings are in GET /v1/teams/{team_id}/rankings (`ranking_system`
-         *     'Clippd').
+         *     rankings are GET /v1/rankings (`ranking_system` 'Clippd').
          * @example {
          *       "as_of": "2026-11-02",
          *       "division": "D3",
@@ -4844,6 +6280,11 @@ export interface components {
              */
             season?: string | null;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Sport Path
              * @description 'mens-golf' or 'womens-golf'.
              */
@@ -4973,6 +6414,11 @@ export interface components {
              * @description Season, labelled by the academic year's end year as every season in the API is: '2027' is 2026-27, so a fall 2026 event is season '2027'.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /**
              * Sport Path
              * @description 'mens-golf' or 'womens-golf'.
@@ -5415,6 +6861,84 @@ export interface components {
             w: number | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * ItaRankingRelease
+         * @description One release of an ITA individual ranking (singles or doubles) in one
+         *     division. Its `release_date` reads it from GET /v1/rankings/ita.
+         * @example {
+         *       "division": "D1",
+         *       "entry_count": 125,
+         *       "is_final": false,
+         *       "ranking_season": "2025-26",
+         *       "release_date": "2026-05-20",
+         *       "release_label": "May 20",
+         *       "season": "2026",
+         *       "type": "singles"
+         *     }
+         */
+        ItaRankingRelease: {
+            /** Division */
+            division: string;
+            /**
+             * Entry Count
+             * @description How many players (singles) or pairs (doubles) it ranks.
+             */
+            entry_count: number;
+            /**
+             * Is Final
+             * @description True when the release is the season's final one.
+             */
+            is_final: boolean;
+            /**
+             * Ranking Season
+             * @description The academic year the ranking was published under, e.g. '2025-26'.
+             */
+            ranking_season: string;
+            /**
+             * Release Date
+             * Format: date
+             * @description The date the release was published: the `release_date` that reads it from GET /v1/rankings/ita. The ITA's individual rankings come out on dates of their own, not the team ranking's.
+             */
+            release_date: string;
+            /** Release Label */
+            release_label?: string | null;
+            /**
+             * Season
+             * @description The team season of the release: '2026' is 2025-26.
+             */
+            season: string;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
+             * Type
+             * @description 'singles' or 'doubles'.
+             */
+            type: string;
+        };
+        /**
+         * ItaRankingReleasePage
+         * @description GET /v1/rankings/ita/releases: the ITA individual ranking releases held
+         *     in scope, newest first.
+         */
+        ItaRankingReleasePage: {
+            /** Data */
+            data: components["schemas"]["ItaRankingRelease"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
         };
         /**
          * LacrosseStats
@@ -5868,25 +7392,47 @@ export interface components {
             division?: string | null;
             /**
              * School Id
-             * @description School id; see GET /v1/schools/{school_id}.
+             * @deprecated
+             * @description School id; see GET /v1/schools/{school_id}. Deprecated (announced, no removal date yet): read `school_ref`.
              */
             school_id?: number | null;
-            /** School Logo Url */
+            /**
+             * School Logo Url
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`.
+             */
             school_logo_url?: string | null;
-            /** School Name */
+            /**
+             * School Name
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`.
+             */
             school_name?: string | null;
+            /** @description The other school. Null when `school_id` is. */
+            school_ref?: components["schemas"]["SchoolRef"] | null;
             /**
              * Season
              * @description The season that anchors the other side: the last season at the origin school for an addition, the first season at the destination for a removal.
              */
             season?: string | null;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Sport Path
              * @description Sport of the other school's team.
              */
             sport_path?: string | null;
-            /** Team Id */
+            /**
+             * Team Id
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `team_ref`.
+             */
             team_id?: number | null;
+            /** @description The other school's team. Null when `team_id` is. */
+            team_ref?: components["schemas"]["TeamRef"] | null;
         };
         /**
          * MovementEntry
@@ -5918,7 +7464,8 @@ export interface components {
             id: number;
             /**
              * Ipeds Unitid
-             * @description Federal IPEDS UNITID of the school, when matched.
+             * @deprecated
+             * @description Federal IPEDS UNITID of the school, when matched. Deprecated (announced, no removal date yet): read `school_ref`.
              */
             ipeds_unitid?: number | null;
             /**
@@ -5936,6 +7483,8 @@ export interface components {
              * @description Linked person, when the movement was resolved to one.
              */
             person_id?: number | null;
+            /** @description `person_id` with the subject's name. Null when `person_id` is. */
+            person_ref?: components["schemas"]["PersonRef"] | null;
             /**
              * Published At
              * @description When the event entered the curated feed; null until it does.
@@ -5958,15 +7507,31 @@ export interface components {
             resolved_at?: string | null;
             /**
              * School Id
-             * @description School id; see GET /v1/schools/{school_id}.
+             * @deprecated
+             * @description School id; see GET /v1/schools/{school_id}. Deprecated (announced, no removal date yet): read `school_ref`.
              */
             school_id?: number | null;
-            /** School Logo Url */
+            /**
+             * School Logo Url
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`.
+             */
             school_logo_url?: string | null;
-            /** School Name */
+            /**
+             * School Name
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `school_ref`.
+             */
             school_name?: string | null;
+            /** @description The event's school. */
+            school_ref?: components["schemas"]["SchoolRef"] | null;
             /** Season */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** Sport Path */
             sport_path?: string | null;
             /**
@@ -5975,8 +7540,14 @@ export interface components {
              */
             status?: string | null;
             subject: components["schemas"]["MovementSubject"];
-            /** Team Id */
+            /**
+             * Team Id
+             * @deprecated
+             * @description The event's team. Deprecated (announced, no removal date yet): read `team_ref`.
+             */
             team_id?: number | null;
+            /** @description The event's team. Null when `team_id` is. */
+            team_ref?: components["schemas"]["TeamRef"] | null;
             /** @description That transfer edge with both sides named (`from_team_id`, `to_team_id`, divisions, conferences, seasons), so direction is the same on the arrival and the departure. Null when the movement has no transfer edge. */
             transfer?: components["schemas"]["MovementTransfer"] | null;
             /**
@@ -6096,6 +7667,8 @@ export interface components {
              * @description Origin team id.
              */
             from_team_id?: number | null;
+            /** @description The origin team. Null when `from_team_id` is. */
+            from_team_ref?: components["schemas"]["TeamRef"] | null;
             /**
              * Id
              * @description Transfer id; see GET /v1/transfers.
@@ -6117,6 +7690,8 @@ export interface components {
              * @description Destination team id.
              */
             to_team_id?: number | null;
+            /** @description The destination team. Null when `to_team_id` is. */
+            to_team_ref?: components["schemas"]["TeamRef"] | null;
         };
         /**
          * NearPoint
@@ -6154,6 +7729,75 @@ export interface components {
              * @description At least this.
              */
             min?: number | null;
+        };
+        /** PassedOverProgram */
+        PassedOverProgram: {
+            /** Division */
+            division?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Sport Path */
+            sport_path?: string | null;
+            /** Team Id */
+            team_id?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * PassedOverSchool
+         * @description A school the match set aside in favor of `selected` or the candidates:
+         *     the same identity a candidate carries, without the scope fields.
+         */
+        PassedOverSchool: {
+            /** All Team Ids */
+            all_team_ids?: number[] | null;
+            /** City */
+            city?: string | null;
+            /**
+             * Country
+             * @description ISO code, or null when not held.
+             */
+            country?: string | null;
+            /** Divisions */
+            divisions?: string[] | null;
+            /** Ipeds Unitid */
+            ipeds_unitid?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Names */
+            names?: string[] | null;
+            /** Programs */
+            programs?: components["schemas"]["PassedOverProgram"][] | null;
+            /**
+             * School Id
+             * @description College institution ID.
+             */
+            school_id?: number | null;
+            /** State */
+            state?: string | null;
+            /**
+             * Team Ids
+             * @description College programs in the requested sport, all divisions.
+             */
+            team_ids?: number[] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * PersonRef
+         * @description An athlete or coach across programs and transfers.
+         */
+        PersonRef: {
+            /**
+             * Id
+             * @description Person id; use with GET /v1/persons/{person_id}.
+             */
+            id: number;
+            /**
+             * Name
+             * @description Full name in natural order.
+             */
+            name?: string | null;
         };
         /**
          * PlayerDetail
@@ -6315,9 +7959,9 @@ export interface components {
         PlayerDetail: {
             /**
              * Accolades
-             * @description Awards and honors, when held.
+             * @description Awards and honors, when held. For a player linked to a person this is one merged record of every school's honors, `season` 'accolades'.
              */
-            accolades?: unknown;
+            accolades?: components["schemas"]["Accolade"][] | null;
             /**
              * Bats
              * @description Baseball and softball: 'L', 'R' or 'S'.
@@ -6327,7 +7971,7 @@ export interface components {
              * Career
              * @description When the player is linked to a person: one entry per school, in order, each with its own `stats_by_season` and `stats_totals`.
              */
-            career?: unknown;
+            career?: components["schemas"]["CareerStint"][] | null;
             class_standing?: components["schemas"]["ClassStanding"] | null;
             /**
              * Class Year
@@ -6423,6 +8067,8 @@ export interface components {
              * @description Cross-program person id; use with GET /v1/persons/{person_id}.
              */
             person_id?: number | null;
+            /** @description The athlete across programs: `person_id` with the name. Null when `person_id` is. */
+            person_ref?: components["schemas"]["PersonRef"] | null;
             /**
              * Position
              * @description The position as the school published it ('F', 'Fwd', 'Forward', 'M/F'). Spellings differ from school to school; read `positions` and `position_groups` for one value per sport.
@@ -6486,16 +8132,24 @@ export interface components {
             };
             /**
              * Team
-             * @description Team/school name.
+             * @deprecated
+             * @description Team/school name. Deprecated (announced, no removal date yet): read `team_ref`.
              */
             team?: string | null;
             /**
              * Team Id
-             * @description Team id; use with GET /v1/teams/{team_id}.
+             * @deprecated
+             * @description Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.
              */
             team_id?: number | null;
-            /** Team Logo Url */
+            /**
+             * Team Logo Url
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `team_ref.logo_url`.
+             */
             team_logo_url?: string | null;
+            /** @description The team: `team_id` with its name, logo, sport and division, so one object stands for the team. Null when `team_id` is. */
+            team_ref?: components["schemas"]["TeamRef"] | null;
             /**
              * Throws
              * @description Baseball and softball: 'L' or 'R'.
@@ -6538,6 +8192,11 @@ export interface components {
          *     the ones GET /v1/filters/catalog lists for the sport: bio fields by name,
          *     and every season stat through `stats`. A field this endpoint does not
          *     know is a 422, never ignored.
+         *
+         *     Every rostered player in the season is returned: those with stats in
+         *     the sort's order, then those who have not played (every stat null). In a
+         *     season under way, a player who left the roster without playing is not
+         *     returned, and `listing_status` marks one who played and left.
          * @example {
          *       "class_year_not": "Senior / Graduate",
          *       "conference": [
@@ -6616,7 +8275,7 @@ export interface components {
             conference_not?: string | string[] | null;
             /**
              * Cursor
-             * @description Opaque pagination cursor from a prior response.
+             * @description Opaque cursor: the previous page's `next_cursor`, with the request otherwise unchanged (`limit` may change). It names the last row served, so inserts never repeat or skip rows; another search's cursor is a 400 `invalid_cursor`.
              */
             cursor?: string | null;
             /**
@@ -6626,7 +8285,7 @@ export interface components {
             division: string;
             /**
              * Gender
-             * @description 'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.
+             * @description 'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.
              */
             gender?: string | null;
             /**
@@ -6739,7 +8398,7 @@ export interface components {
             region_not?: string | string[] | null;
             /**
              * School
-             * @description Identity-aware college discovery. One scalar is one whole name; use an array for several. Names/aliases select identities; partial/typo matches return school_resolutions candidates. Persist the chosen school_id/team_id for follow-up requests.
+             * @description Identity-aware college discovery. One scalar is one whole name; use an array for several. A name or alias selects its school; part of a name ('Boston') returns the players of every school in scope it matches. `school_resolutions` says which programs were searched. Persist the chosen school_id/team_id for follow-up requests.
              */
             school?: string | string[] | null;
             /**
@@ -6749,7 +8408,7 @@ export interface components {
             school_id?: number[] | null;
             /**
              * Season
-             * @description Season of the stat rows as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. One value, an array of values, or a comma-separated string (any of).
+             * @description Season to read, as its championship year, the label every response carries, e.g. '2025' (basketball's 2025-26 is '2026'); defaults to the current season. Rostered players who have not played follow those with stats, every stat null. One value, an array of values, or a comma-separated string (any of).
              */
             season?: string | string[] | null;
             /**
@@ -6804,7 +8463,7 @@ export interface components {
             };
             /**
              * Team Id
-             * @description College program IDs, from school discovery or GET /v1/teams. Scoped as usual.
+             * @description College program IDs, from school discovery or GET /v1/teams. Scoped as usual; `school_resolutions` names the division of an id outside it.
              */
             team_id?: number[] | null;
             /**
@@ -6856,6 +8515,11 @@ export interface components {
              */
             season?: string | null;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Stats
              * @description The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table.
              */
@@ -6879,7 +8543,7 @@ export interface components {
              * Accolades
              * @description Awards and honors, when held.
              */
-            accolades?: unknown;
+            accolades?: components["schemas"]["Accolade"][] | null;
             /**
              * Season Stats
              * @deprecated
@@ -7083,6 +8747,11 @@ export interface components {
              * @description Family name, including any generational suffix; null as for `first_name`.
              */
             last_name?: string | null;
+            /**
+             * Listing Status
+             * @description Whether the team's current roster still holds this player, in a season under way. 'listed': the roster source lists them. 'possible': it lists an athlete whose identity is not settled yet, and this player is one of those it may be. 'not_listed': the player has stats for the team this season and the source does not list them now, so GET /v1/teams/{team_id}/roster leaves them out. Null for a finished season, for track and field, and for a team whose current roster we have no complete listing of.
+             */
+            listing_status?: string | null;
             /** Major */
             major?: string | null;
             /** Minor */
@@ -7097,6 +8766,8 @@ export interface components {
              * @description Cross-program person id; use with GET /v1/persons/{person_id}.
              */
             person_id?: number | null;
+            /** @description The athlete across programs: `person_id` with the name. Null when `person_id` is. */
+            person_ref?: components["schemas"]["PersonRef"] | null;
             /**
              * Position
              * @description The position as the school published it ('F', 'Fwd', 'Forward', 'M/F'). Spellings differ from school to school; read `positions` and `position_groups` for one value per sport.
@@ -7125,9 +8796,14 @@ export interface components {
             region?: string | null;
             /**
              * Season
-             * @description Season the stats belong to, e.g. '2026'.
+             * @description Season of the row, e.g. '2026': the stats', or the roster's for a player with no stats that season.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** @description The registry school `high_school` names, when `high_school_kind` is 'high_school'; null otherwise. */
             secondary_school?: components["schemas"]["HighSchoolRef"] | null;
             /**
@@ -7142,7 +8818,7 @@ export interface components {
             sport_path?: string | null;
             /**
              * Stats
-             * @description The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table. Deprecated, removed on 2027-01-12: until then this object also carries the keys it held before 2026-10-09 (copies of the profile fields above, the soccer spellings 'sh%', 'sog%', 'sv%', 'yc-rc', 'pg-pa', team-ranking keys and track keys). Read the typed fields instead.
+             * @description The season's stats under the field names GET /v1/filters/catalog lists for the sport (`stats_by_sport`), so a stat is filtered, sorted and read under one name. The fields are those of the stat schema for the row's `sport` (SoccerStats, BasketballStats, BaseballSoftballStats, VolleyballStats, FootballStats, LacrosseStats, IceHockeyStats, FieldHockeyStats, TennisStats, GolfStats; `x-schema-by-sport` maps them). Every stat field of the sport is present; null means the source did not publish it. Empty for track and field, which reports marks in `track`, and for swimming and diving, which has no season-stat table. Every stat is null for a rostered player who has no stats in the season. Deprecated, removed on 2027-01-12: until then this object also carries the keys it held before 2026-10-09 (copies of the profile fields above, the soccer spellings 'sh%', 'sog%', 'sv%', 'yc-rc', 'pg-pa', team-ranking keys and track keys). Read the typed fields instead.
              */
             stats?: {
                 [key: string]: unknown;
@@ -7151,21 +8827,29 @@ export interface components {
             swim?: components["schemas"]["SwimSummary"] | null;
             /**
              * Team
-             * @description Team/school name.
+             * @deprecated
+             * @description Team/school name. Deprecated (announced, no removal date yet): read `team_ref`.
              */
             team?: string | null;
             /**
              * Team Id
-             * @description Team id; use with GET /v1/teams/{team_id}.
+             * @deprecated
+             * @description Team id; use with GET /v1/teams/{team_id}. Deprecated (announced, no removal date yet): read `team_ref`.
              */
             team_id?: number | null;
-            /** Team Logo Url */
+            /**
+             * Team Logo Url
+             * @deprecated
+             * @description Deprecated (announced, no removal date yet): read `team_ref.logo_url`.
+             */
             team_logo_url?: string | null;
             /**
              * @deprecated
              * @description Deprecated, removed on 2027-01-12: always null. Read a team's national rankings from GET /v1/teams/{team_id}/rankings.
              */
             team_ranking?: components["schemas"]["TeamRanking"] | null;
+            /** @description The team: `team_id` with its name, logo, sport and division, so one object stands for the team. Null when `team_id` is. */
+            team_ref?: components["schemas"]["TeamRef"] | null;
             /**
              * Throws
              * @description Baseball and softball: 'L' or 'R'.
@@ -7173,125 +8857,6 @@ export interface components {
             throws?: string | null;
             /** @description Track and field athletes only. */
             track?: components["schemas"]["TrackSummary"] | null;
-        };
-        /**
-         * PortalEntry
-         * @description One live transfer-portal entry. `contacts` is present only for callers
-         *     whose key delegates `portal.contact.read` and whose current actor is an
-         *     active verified coach.
-         * @example {
-         *       "conference": "GLIAC",
-         *       "contacts": null,
-         *       "designated_student_athlete": false,
-         *       "division": "D2",
-         *       "first_seen_at": "2026-06-30T14:05:00Z",
-         *       "id": "7ffb2b3e-1c9a-4c1e-9f4a-2f6a8b1d0c55",
-         *       "initiated_date": "2026-06-30",
-         *       "is_grad_transfer": false,
-         *       "last_seen_at": "2026-07-20T02:10:00Z",
-         *       "last_updated_date": "2026-07-02",
-         *       "name": "Casey Morgan",
-         *       "person_id": 90211,
-         *       "player_id": 482113,
-         *       "sport_path": "womens-basketball",
-         *       "status": "INC",
-         *       "team": "Grand Valley State",
-         *       "year": "2025-26"
-         *     }
-         */
-        PortalEntry: {
-            /** Conference */
-            conference?: string | null;
-            /**
-             * Contacts
-             * @description Protected athlete contact info (email/phone/social); requires portal.contact.read plus a current active verified coach.
-             */
-            contacts?: {
-                [key: string]: unknown;
-            } | null;
-            /** Designated Student Athlete */
-            designated_student_athlete?: boolean | null;
-            /** Division */
-            division?: string | null;
-            /**
-             * First Seen At
-             * @description When this entry first appeared in our feed.
-             */
-            first_seen_at?: string | null;
-            /**
-             * Id
-             * @description Portal entry id (not a player id).
-             */
-            id?: string | null;
-            /**
-             * Initiated Date
-             * @description Date the athlete entered the portal.
-             */
-            initiated_date?: string | null;
-            /** Is Grad Transfer */
-            is_grad_transfer?: boolean | null;
-            /**
-             * Last Seen At
-             * @description When this entry was last confirmed present.
-             */
-            last_seen_at?: string | null;
-            /**
-             * Last Updated Date
-             * @description Date NCAA last updated the record.
-             */
-            last_updated_date?: string | null;
-            /**
-             * Name
-             * @description Full name in natural order.
-             */
-            name?: string | null;
-            /**
-             * Person Id
-             * @description Cross-program person id for the linked player; use with GET /v1/persons/{person_id}. Null when unlinked or not yet clustered.
-             */
-            person_id?: number | null;
-            /**
-             * Player Id
-             * @description Our player record for this athlete, or null when the entry is not yet linked. Usually their stint at the portal school; for athletes who re-entered before appearing on that roster it is their prior school's record. Use with GET /v1/players/{player_id} in that player's own division.
-             */
-            player_id?: number | null;
-            /** Sport Path */
-            sport_path?: string | null;
-            /**
-             * Status
-             * @description NCAA record status, e.g. 'INC' (active).
-             */
-            status?: string | null;
-            /**
-             * Team
-             * @description Current school (matched name when resolved).
-             */
-            team?: string | null;
-            /**
-             * Year
-             * @description Portal cycle the entry belongs to, e.g. '2025-26'.
-             */
-            year?: string | null;
-        };
-        /**
-         * PortalPage
-         * @description One page of transfer-portal entries.
-         */
-        PortalPage: {
-            /** Data */
-            data: components["schemas"]["PortalEntry"][];
-            /**
-             * Has More
-             * @description True when another page is available.
-             * @default false
-             */
-            has_more: boolean;
-            /**
-             * Next Cursor
-             * @description Opaque cursor for the next page; null when there are no more results.
-             * @example eyJvZmZzZXQiOiAyNX0=
-             */
-            next_cursor?: string | null;
         };
         /**
          * PortalSupplyChange
@@ -7333,7 +8898,7 @@ export interface components {
          * PortalSupplyEntry
          * @description Who is in the transfer portal from one program at one position, as
          *     counts. No one is named: there is no name, class year, entry date or
-         *     per-person id, so nothing here joins to GET /v1/portal or
+         *     per-person id, so nothing here joins to
          *     /v1/movements.
          */
         PortalSupplyEntry: {
@@ -7476,7 +9041,7 @@ export interface components {
             division: string;
             /**
              * Gender
-             * @description 'men' or 'women'. Defaults to 'men' for a sport with both; ignored for single-gender sports.
+             * @description 'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men' and the response carries Deprecation and Sunset headers, then it is a 400 gender_required; ignored for single-gender sports.
              */
             gender?: string | null;
             /**
@@ -7560,6 +9125,207 @@ export interface components {
             } | null;
         };
         /**
+         * RankedTeam
+         * @description One team's line on a ranking release.
+         */
+        RankedTeam: {
+            /**
+             * Division
+             * @description The division of the release the line is on: the key into `releases`.
+             */
+            division: string;
+            /**
+             * First Place Votes
+             * @description A poll's first-place votes where the poll publishes them and they were read (the USCHO poll); null otherwise.
+             */
+            first_place_votes?: number | null;
+            /**
+             * Rank
+             * @description The team's rank on the release.
+             */
+            rank: number;
+            /**
+             * Rating Value
+             * @description The rating behind the rank where the system publishes one (an RPI, NET or NPI value, a poll's points); null otherwise.
+             */
+            rating_value?: number | null;
+            /**
+             * Team Id
+             * @description The team, as GET /v1/teams/{team_id} reads it.
+             */
+            team_id: number;
+            /** Team Name */
+            team_name?: string | null;
+        };
+        /**
+         * RankingPage
+         * @description GET /v1/rankings: the release read in each division in scope, and its
+         *     teams by division then rank. A page's lines key into `releases` by
+         *     `division`; the cursor holds the same releases to the last page.
+         */
+        RankingPage: {
+            /** Data */
+            data: components["schemas"]["RankedTeam"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
+            /**
+             * Releases
+             * @description The release read in each division of the scope that has one, by division.
+             */
+            releases: components["schemas"]["RankingReleaseRead"][];
+        };
+        /**
+         * RankingRelease
+         * @description One release of a national team ranking: a poll, a weekly RPI, NET or
+         *     NPI sheet, or a season's final ranking, in one division.
+         * @example {
+         *       "division": "D1",
+         *       "is_final": false,
+         *       "ranking_season": "2025-26",
+         *       "ranking_system": "ITA",
+         *       "release_date": "2026-05-04",
+         *       "release_label": "May 4",
+         *       "season": "2026"
+         *     }
+         */
+        RankingRelease: {
+            /**
+             * Division
+             * @description The division the release ranks.
+             */
+            division: string;
+            /**
+             * Is Final
+             * @description True when the release is the season's final one, so its ranks are where the teams finished.
+             */
+            is_final: boolean;
+            /**
+             * Ranking Season
+             * @description The academic year the ranking was published under, e.g. '2025-26'.
+             */
+            ranking_season: string;
+            /**
+             * Ranking System
+             * @description Who publishes the ranking, e.g. 'RPI', 'NET', 'NPI', 'Coaches Poll', 'ITA', 'Clippd' or 'USCHO Poll'.
+             */
+            ranking_system: string;
+            /**
+             * Release Date
+             * Format: date
+             * @description The date the release was published.
+             */
+            release_date: string;
+            /**
+             * Release Label
+             * @description The publisher's name for the release, e.g. 'Week 8' or 'Final'.
+             */
+            release_label?: string | null;
+            /**
+             * Season
+             * @description The team season the release belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.
+             */
+            season: string;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+        };
+        /**
+         * RankingReleasePage
+         * @description GET /v1/rankings/releases: the team ranking releases held in scope,
+         *     newest first.
+         */
+        RankingReleasePage: {
+            /** Data */
+            data: components["schemas"]["RankingRelease"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
+        };
+        /**
+         * RankingReleaseRead
+         * @description The release GET /v1/rankings read in one division, with the number of
+         *     teams it ranks: the lines `data` holds for the division across pages.
+         * @example {
+         *       "division": "D1",
+         *       "is_final": false,
+         *       "ranking_season": "2025-26",
+         *       "ranking_system": "ITA",
+         *       "release_date": "2026-05-20",
+         *       "release_label": "May 20",
+         *       "season": "2026",
+         *       "team_count": 75
+         *     }
+         */
+        RankingReleaseRead: {
+            /**
+             * Division
+             * @description The division the release ranks.
+             */
+            division: string;
+            /**
+             * Is Final
+             * @description True when the release is the season's final one, so its ranks are where the teams finished.
+             */
+            is_final: boolean;
+            /**
+             * Ranking Season
+             * @description The academic year the ranking was published under, e.g. '2025-26'.
+             */
+            ranking_season: string;
+            /**
+             * Ranking System
+             * @description Who publishes the ranking, e.g. 'RPI', 'NET', 'NPI', 'Coaches Poll', 'ITA', 'Clippd' or 'USCHO Poll'.
+             */
+            ranking_system: string;
+            /**
+             * Release Date
+             * Format: date
+             * @description The date the release was published.
+             */
+            release_date: string;
+            /**
+             * Release Label
+             * @description The publisher's name for the release, e.g. 'Week 8' or 'Final'.
+             */
+            release_label?: string | null;
+            /**
+             * Season
+             * @description The team season the release belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.
+             */
+            season: string;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
+             * Team Count
+             * @description How many teams the release ranks.
+             */
+            team_count: number;
+        };
+        /**
          * RecordCounts
          * @description A win-loss-tie record.
          */
@@ -7583,7 +9349,7 @@ export interface components {
             club_league?: string | null;
             /**
              * Club League Tier
-             * @description 1 is the national top flight for the gender.
+             * @description 1 is the national top flight for the gender. Soccer only.
              */
             club_league_tier?: number | null;
             /** Grad Year */
@@ -7594,7 +9360,7 @@ export interface components {
             position?: string | null;
             /**
              * Position Group
-             * @description GK, DEF, MID, FWD, or ALL without a position.
+             * @description The sport's position group (soccer: GK, DEF, MID, FWD), or ALL without a position or in a sport without positions.
              */
             position_group: string;
             /** Sport Path */
@@ -7607,7 +9373,7 @@ export interface components {
         RecruitFitComponent: {
             /**
              * Key
-             * @description room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and league. preferences: nearness to home. level: the athlete's league against the program's recent recruits. stability: coach tenure, first-year minutes and portal reliance.
+             * @description room: expected openings at the position. pipeline: recruits and roster from the athlete's state, region and (soccer) league. preferences: nearness to home. level: the athlete's league against the program's recent recruits, soccer only (not measured, so neutral, in every other sport). stability: coach tenure, first-year playing time and portal reliance.
              * @enum {string}
              */
             key: "room" | "pipeline" | "preferences" | "level" | "stability";
@@ -7644,7 +9410,7 @@ export interface components {
             below?: number | null;
             /**
              * Measured
-             * @description False unless the athlete's league and 2+ of the program's recruits' are known.
+             * @description False unless the athlete's league and 2+ of the program's recruits' are known; always false outside soccer, which alone has club leagues.
              */
             measured: boolean;
             /** Percentile */
@@ -7768,8 +9534,9 @@ export interface components {
         };
         /**
          * RecruitFitRequest
-         * @description One soccer athlete's answers. It takes no name, email or other
-         *     identity, and nothing is saved beyond your own request log.
+         * @description One athlete's answers, in any sport Magisterial Recruit covers. It
+         *     takes no name, email or other identity, and nothing is saved beyond your
+         *     own request log.
          * @example {
          *       "club_league": "ECNL",
          *       "grad_year": 2028,
@@ -7786,7 +9553,7 @@ export interface components {
         RecruitFitRequest: {
             /**
              * Club League
-             * @description Youth league, by code or full name: ECNL, ECNL RL, GA, GA ASPIRE, MLS NEXT, MLS NEXT AD, N1, DPL, EDP, EA, USL ACADEMY. NPL, USYS NL, USYS NL PRO and E64 are read as N1 from 2026-27. Without one, club level is neutral.
+             * @description Soccer only (a 400 in any other sport, where club level is not measured): youth league, by code or full name: ECNL, ECNL RL, GA, GA ASPIRE, MLS NEXT, MLS NEXT AD, N1, DPL, EDP, EA, USL ACADEMY. NPL, USYS NL, USYS NL PRO and E64 are read as N1 from 2026-27. Without one, club level is neutral.
              * @example ECNL
              */
             club_league?: string | null;
@@ -7831,18 +9598,18 @@ export interface components {
             must_haves?: ("division" | "region" | "major" | "distance" | "cost")[];
             /**
              * Position
-             * @description Without one, roster room is read for the whole roster.
+             * @description A position or position group of the sport (a 400 otherwise). Without one, and in a sport without positions, roster room is read for the whole roster. By sport: womens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; mens-soccer: GK, CB, FB, WB, DM, CM, AM, W, F, DEF, MID, FWD; womens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-basketball: PG, SG, WING, SF, PF, C, GUARD, FORWARD; mens-baseball: RHP, LHP, C, 1B, 2B, SS, 3B, OF, UTIL, P, INF; womens-softball: P, C, 1B, 2B, SS, 3B, OF, UTIL, INF; womens-volleyball: OH, MB, S, RS, L, DS; mens-volleyball: OH, MB, S, RS, L, DS; mens-football: QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS, ST; womens-lacrosse: A, M, D, G, DS; mens-lacrosse: A, M, D, G, FO, LSM, SSDM; womens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; mens-track-and-field: sprint, hurdles, middle, distance, jumps, throws, multi; womens-ice-hockey: C, LW, RW, D, G, F; mens-ice-hockey: C, LW, RW, D, G, F; womens-tennis: none (every athlete is scored for the whole roster); mens-tennis: none (every athlete is scored for the whole roster); womens-swimming-and-diving: none (every athlete is scored for the whole roster); mens-swimming-and-diving: none (every athlete is scored for the whole roster); womens-golf: none (every athlete is scored for the whole roster); mens-golf: none (every athlete is scored for the whole roster); womens-field-hockey: GK, D, M, F.
              */
-            position?: ("GK" | "CB" | "FB" | "WB" | "DM" | "CM" | "AM" | "W" | "F" | "DEF" | "MID" | "FWD") | null;
+            position?: ("GK" | "CB" | "FB" | "WB" | "DM" | "CM" | "AM" | "W" | "F" | "PG" | "SG" | "WING" | "SF" | "PF" | "C" | "RHP" | "LHP" | "1B" | "2B" | "SS" | "3B" | "OF" | "UTIL" | "P" | "OH" | "MB" | "S" | "RS" | "L" | "DS" | "QB" | "RB" | "WR" | "TE" | "OL" | "DL" | "LB" | "DB" | "K" | "LS" | "A" | "M" | "D" | "G" | "FO" | "LSM" | "SSDM" | "sprint" | "hurdles" | "middle" | "distance" | "jumps" | "throws" | "multi" | "LW" | "RW" | "DEF" | "MID" | "FWD" | "GUARD" | "FORWARD" | "INF" | "ST") | null;
             /**
              * Sport Path
-             * @description Soccer only for now.
+             * @description Every sport Magisterial Recruit covers.
              * @enum {string}
              */
-            sport_path: "womens-soccer" | "mens-soccer";
+            sport_path: "womens-soccer" | "mens-soccer" | "womens-basketball" | "mens-basketball" | "mens-baseball" | "womens-softball" | "womens-volleyball" | "mens-volleyball" | "mens-football" | "womens-lacrosse" | "mens-lacrosse" | "womens-track-and-field" | "mens-track-and-field" | "womens-ice-hockey" | "mens-ice-hockey" | "womens-tennis" | "mens-tennis" | "womens-swimming-and-diving" | "mens-swimming-and-diving" | "womens-golf" | "mens-golf" | "womens-field-hockey";
             /**
              * Target Divisions
-             * @description Rank only these divisions. Does not change a program's fit.
+             * @description Rank only these divisions. Empty: every four-year division (D1, D2, D3, NAIA); junior colleges (NJCAA) are ranked only when named. Does not change a program's fit.
              */
             target_divisions?: ("D1" | "D2" | "D3" | "NAIA" | "NJCAA")[];
             /**
@@ -7864,7 +9631,7 @@ export interface components {
         RecruitFitRetention: {
             /**
              * Arrival Seasons
-             * @description First and last arrival season measured.
+             * @description First and last arrival season measured, as season labels: the year the season ends.
              */
             arrival_seasons: number[];
             /**
@@ -8030,8 +9797,13 @@ export interface components {
              */
             last_name?: string | null;
             /**
+             * Listing Status
+             * @description On a roster whose `basis` is 'listed'. 'listed': the roster source lists this athlete. 'possible': the source lists an athlete whose identity is not settled yet, and this player is one of those it may be. Null on any other roster.
+             */
+            listing_status?: string | null;
+            /**
              * Membership Source
-             * @description How we know this player was on the team that season. 'box_score': the player appears in the team's box scores that season, but no roster page we captured listed them (a season whose page was never captured, or a player later removed from it). Expect the name and the player's stats; position, class year, jersey, height and hometown are usually missing. 'portal_discovery': a transfer-portal entrant we matched to this team's live roster before the roster's own season rows were written. null: recorded before provenance tracking, overwhelmingly from the team's roster page or an association roster feed. Season rosters are a permanent record: players who left mid-season stay listed.
+             * @description How we know this player was on the team that season. 'box_score': the player appears in the team's box scores that season, but no roster page we captured listed them (a season whose page was never captured, or a player later removed from it). Expect the name and the player's stats; position, class year, jersey, height and hometown are usually missing. 'portal_discovery': a transfer-portal entrant we matched to this team's live roster before the roster's own season rows were written. null: recorded before provenance tracking, overwhelmingly from the team's roster page or an association roster feed. Season rosters are a permanent record: a player who left mid-season stays in the season (`include_departed=true`, or a past season), and leaves the current roster.
              */
             membership_source?: string | null;
             /**
@@ -8041,6 +9813,8 @@ export interface components {
             name?: string | null;
             /** Person Id */
             person_id?: number | null;
+            /** @description `person_id` with the player's name. Null when `person_id` is. */
+            person_ref?: components["schemas"]["PersonRef"] | null;
             /**
              * Position
              * @description The position as the school published it ('F', 'Fwd', 'Forward', 'M/F'). Spellings differ from school to school; read `positions` and `position_groups` for one value per sport.
@@ -8076,13 +9850,18 @@ export interface components {
          */
         RosterPage: {
             /**
+             * Basis
+             * @description 'listed': the athletes the team's roster source listed at its newest complete read. 'season': everyone who was on the team at any point of the season (a past season, `include_departed=true`, or a team no complete read has listed yet). Null with no roster.
+             */
+            basis?: string | null;
+            /**
              * Coverage
              * @description Why `data` is populated or empty. 'held': roster members for this season are returned. 'season_not_held': other seasons are held, not the one requested. 'none_listed': the program's source page was read and lists no players. 'not_collected': we have not read a source for this program yet, so an empty list says nothing about the program. 'not_sponsored': the school's athletics site does not list this sport. 'discontinued': the program stopped competing and nothing is held for it.
              */
             coverage?: string | null;
             /** Data */
             data: components["schemas"]["RosterEntry"][];
-            /** @description When this team's roster page was last read. */
+            /** @description When this team's roster page was last read (see `latest_season`). */
             freshness?: components["schemas"]["FreshnessInfo"] | null;
             /**
              * Has More
@@ -8090,6 +9869,21 @@ export interface components {
              * @default false
              */
             has_more: boolean;
+            /**
+             * Latest Season
+             * @description The season of the team's current roster: the one its roster source lists, or without a listing the newest season holding at least half the team's usual squad. It is not `season` when another one was asked for. Null for track and field, or when no roster is held.
+             */
+            latest_season?: string | null;
+            /**
+             * Latest Season Count
+             * @description How many athletes the current roster holds: its 'listed' entries and the athletes counted in `unidentified_count`. Null as for `latest_season`.
+             */
+            latest_season_count?: number | null;
+            /**
+             * Listed At
+             * @description When the listing behind the current roster was read in full. Null without one.
+             */
+            listed_at?: string | null;
             /**
              * Next Cursor
              * @description Opaque cursor for the next page; null when there are no more results.
@@ -8106,6 +9900,100 @@ export interface components {
              * @description Season of the returned roster; null when no roster is held.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
+             * Unidentified Count
+             * @description Athletes the source lists whose identity is not settled yet. Each is one athlete, and the players it may be are the entries whose `listing_status` is 'possible', which can be more or fewer. Null when `basis` is not 'listed'.
+             */
+            unidentified_count?: number | null;
+        };
+        /**
+         * RosterSeason
+         * @description One roster season of one stint: what the roster page said that season.
+         *     A key is absent when the page published nothing for it.
+         */
+        RosterSeason: {
+            /**
+             * Bats
+             * @description Baseball and softball: 'L', 'R' or 'S'.
+             */
+            bats?: string | null;
+            /** Bio Url */
+            bio_url?: string | null;
+            /**
+             * Class Level
+             * @description 'FR', 'SO', 'JR', 'SR' or 'GR'.
+             */
+            class_level?: string | null;
+            /**
+             * Class Redshirt
+             * @description True when the published class carried a redshirt marker.
+             */
+            class_redshirt?: boolean | null;
+            /**
+             * Class Year
+             * @description The class as published that season.
+             */
+            class_year?: string | null;
+            /** Headshot Url */
+            headshot_url?: string | null;
+            /**
+             * Height
+             * @description Formatted height, e.g. '6-2'.
+             */
+            height?: string | null;
+            /** Height Inches */
+            height_inches?: number | null;
+            /**
+             * Jersey Number
+             * @description As published.
+             */
+            jersey_number?: string | null;
+            /**
+             * Position
+             * @description As published.
+             */
+            position?: string | null;
+            /**
+             * Position Codes
+             * @description The standardized positions `position` names.
+             */
+            position_codes?: string[] | null;
+            /**
+             * Season
+             * @description The team season, e.g. '2026'.
+             */
+            season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as it is read for the sport: '2026' or '2025-26'.
+             */
+            season_label?: string | null;
+            /**
+             * Team Id
+             * @description The team the season was played for.
+             */
+            team_id?: number | null;
+            /**
+             * Throws
+             * @description Baseball and softball: 'L' or 'R'.
+             */
+            throws?: string | null;
+            /**
+             * Weight
+             * @description As published.
+             */
+            weight?: string | null;
+            /** Weight Lbs */
+            weight_lbs?: number | null;
+            /** Weight Source Url */
+            weight_source_url?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** SandboxEventAlert */
         SandboxEventAlert: {
@@ -8138,7 +10026,7 @@ export interface components {
             division: string;
             /**
              * Gender
-             * @description 'men' or 'women'. Defaults to 'men'.
+             * @description 'men' or 'women'. Required for a sport with both: until 2027-03-07 an omitted gender reads 'men', then it is a 400 gender_required.
              */
             gender?: string | null;
             /**
@@ -8229,6 +10117,11 @@ export interface components {
              * @description Federal IPEDS UNITID (NCES), when matched.
              */
             ipeds_unitid?: number | null;
+            /**
+             * Logo Url
+             * @description The school's logo, when held.
+             */
+            logo_url?: string | null;
             /** Name */
             name?: string | null;
             /** @description Admissions, test-score ranges, enrollment, cost, outcomes and setting from the College Scorecard. Null when no federal profile is held for the school: it is outside the federal universe (some NAIA, junior-college, Canadian and independent institutions) or its profile has not been read yet. GPA ranges and the full cost of attendance are not provided. */
@@ -8347,12 +10240,18 @@ export interface components {
             next_step: string;
             /** Notes */
             notes?: string[];
-            /** Passed Over */
-            passed_over?: {
-                [key: string]: unknown;
-            }[];
+            /**
+             * Passed Over
+             * @description Schools the match set aside, so the choice can be checked.
+             */
+            passed_over?: components["schemas"]["PassedOverSchool"][];
             /** Query */
             query?: string | null;
+            /**
+             * Searched Team Ids
+             * @description On a search filtered by school: the program ids this name or id filtered the rows on. Several when the text names several schools; empty when it matched none in scope.
+             */
+            searched_team_ids?: number[] | null;
             /** @description Automatically identified institution, or null when context must select a candidate. */
             selected?: components["schemas"]["DiscoveryCandidate"] | null;
             /** Sport Path */
@@ -8571,6 +10470,11 @@ export interface components {
              * @description Federal IPEDS UNITID (NCES), when matched.
              */
             ipeds_unitid?: number | null;
+            /**
+             * Logo Url
+             * @description The school's logo, when held.
+             */
+            logo_url?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -8620,6 +10524,11 @@ export interface components {
              * @description Federal IPEDS UNITID (NCES), when matched.
              */
             ipeds_unitid?: number | null;
+            /**
+             * Logo Url
+             * @description The school's logo, when held.
+             */
+            logo_url?: string | null;
             /** Name */
             name?: string | null;
             /** @description Admissions, test-score ranges, enrollment, cost, outcomes and setting from the College Scorecard. Null when no federal profile is held for the school: it is outside the federal universe (some NAIA, junior-college, Canadian and independent institutions) or its profile has not been read yet. GPA ranges and the full cost of attendance are not provided. */
@@ -8966,6 +10875,16 @@ export interface components {
             data: components["schemas"]["SportEntry"][];
         };
         /**
+         * SportWithoutGames
+         * @description A sport asked for that has no games, and where its events are.
+         */
+        SportWithoutGames: {
+            /** Reason */
+            reason: string;
+            /** Sport */
+            sport: string;
+        };
+        /**
          * StringListResponse
          * @description Envelope for simple string lists (divisions, conferences).
          */
@@ -8984,6 +10903,11 @@ export interface components {
              *     ]
              */
             data: string[];
+            /**
+             * Note
+             * @description Why the list is empty, when it is.
+             */
+            note?: string | null;
         };
         /**
          * SwimEvent
@@ -9098,6 +11022,11 @@ export interface components {
              * @description Season by championship year: '2027' is 2026-27.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** Start Date */
             start_date?: string | null;
             /**
@@ -9260,6 +11189,11 @@ export interface components {
              * @description Season by championship year: '2027' is 2026-27.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** Start Date */
             start_date?: string | null;
             /** Venue */
@@ -9411,9 +11345,7 @@ export interface components {
              * Dive Bests
              * @description Career best per diving event: event_code, board, dives, points. 6-dive and 11-dive scores never compare.
              */
-            dive_bests?: {
-                [key: string]: unknown;
-            }[];
+            dive_bests?: components["schemas"]["DiveBest"][];
             /**
              * Event Groups
              * @description sprint_free, mid_free, distance_free, back, breast, fly, im or diving; most results first.
@@ -9478,6 +11410,11 @@ export interface components {
             round?: string | null;
             /** Season */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** Seed Ms */
             seed_ms?: number | null;
             /** Splits */
@@ -9561,6 +11498,16 @@ export interface components {
          */
         TeamCoachEntry: {
             /**
+             * Announced On
+             * @description Day the school announced this coach in the job they hold now, when we read the announcement (tracked since December 2026).
+             */
+            announced_on?: string | null;
+            /**
+             * Announcement Url
+             * @description The school's announcement, or the news report of it.
+             */
+            announcement_url?: string | null;
+            /**
              * Bio Text
              * @description Full biography published on the official coaching profile.
              */
@@ -9571,10 +11518,25 @@ export interface components {
              */
             bio_url?: string | null;
             /**
+             * Departed At
+             * @description When this person was confirmed gone from the program's staff page for this season (a coach let go or hired away mid-year). The row stays: it is the season's record. Null means still listed. For the program's staff now, keep rows where this is null.
+             */
+            departed_at?: string | null;
+            /**
              * Email
              * @description Published coach email. Null when the response has `contacts_included` false or when none is published.
              */
             email?: string | null;
+            /**
+             * Email Bounced
+             * @description True when mail to `email` came back because the mailbox does not exist. Treat the address as dead until it changes. Null whenever `email` is.
+             */
+            email_bounced?: boolean | null;
+            /**
+             * Email Confirmed At
+             * @description When `email` was last confirmed: the school's staff page listed it, an official page published it, or mail to it was delivered. Null when never confirmed, or when it has bounced since. Null whenever `email` is withheld. A newer confirmation alone does not put a program in GET /v1/coaches/changes.
+             */
+            email_confirmed_at?: string | null;
             /** Headshot Url */
             headshot_url?: string | null;
             /**
@@ -9612,6 +11574,11 @@ export interface components {
              */
             season?: string | null;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Staff Category
              * @description Whether this person is coaching staff, set from `role` by the database on every write: `coach`, `program_staff` (operations, video, recruiting, analysts, managers), `support_staff` (athletic training, communications, strength, academics, administration, ...), `not_staff`, `unclassified` (the title is not a job title) or `unknown` (no title published). The list holds the staff page the school publishes for the sport, so it includes non-coaches; filter with `staff_category=coach` for coaches only.
              */
@@ -9636,7 +11603,7 @@ export interface components {
             contacts_included: boolean;
             /**
              * Contacts Unavailable Reason
-             * @description Why contact fields were withheld, when `contacts_included` is false. 'plan_required': the account's plan does not include the coach directory (Developer Pro and up do). 'key_scope_required': the plan includes it but this key lacks the coach.contact.directory_read scope. Null when contacts are included.
+             * @description Why contact fields were withheld, when `contacts_included` is false. 'plan_required': the account's plan does not include the coach directory (every paid plan does). 'key_scope_required': the plan includes it but this key lacks the coach.contact.directory_read scope. Null when contacts are included.
              */
             contacts_unavailable_reason?: string | null;
             /**
@@ -9649,6 +11616,17 @@ export interface components {
             /** @description When this team's staff page was last read. */
             freshness?: components["schemas"]["FreshnessInfo"] | null;
             /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more coaches, and always null unless `limit` was given.
+             */
+            next_cursor?: string | null;
+            /**
              * Program Status
              * @description The program's status: 'active', or 'discontinued' when it stopped competing. A discontinued program keeps its history, so `data` can still hold its last season.
              */
@@ -9658,6 +11636,11 @@ export interface components {
              * @description Season of the returned staff; null when no staff is held.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
         };
         /**
          * TeamDetail
@@ -9862,6 +11845,11 @@ export interface components {
              */
             season: string;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Seed
              * @description The team's seed where the bracket seeds it; null otherwise (many brackets seed only the top teams, or none).
              */
@@ -9897,6 +11885,11 @@ export interface components {
             coverage: components["schemas"]["TeamPostseasonCoverage"][];
             /** Data */
             data: components["schemas"]["TeamPostseasonEntry"][];
+            /**
+             * Note
+             * @description Why `data` is empty, when it is: nothing is held for the team's competitions, or it played in none of the ones held.
+             */
+            note?: string | null;
             /** Team Id */
             team_id: number;
         };
@@ -9975,6 +11968,11 @@ export interface components {
              * @description The team season the ranking belongs to, labelled as team seasons are everywhere else in the API, e.g. '2025'.
              */
             season: string;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
         };
         /**
          * TeamRankingsResponse
@@ -9986,6 +11984,37 @@ export interface components {
             data: components["schemas"]["TeamRankingEntry"][];
             /** Team Id */
             team_id: number;
+        };
+        /**
+         * TeamRef
+         * @description A team (one school's program in one sport and division).
+         */
+        TeamRef: {
+            /**
+             * Division
+             * @description The team's division, e.g. 'D1'.
+             */
+            division?: string | null;
+            /**
+             * Id
+             * @description Team id; use with GET /v1/teams/{team_id}.
+             */
+            id: number;
+            /**
+             * Logo Url
+             * @description The team's logo, when held.
+             */
+            logo_url?: string | null;
+            /**
+             * Name
+             * @description The team's name.
+             */
+            name: string;
+            /**
+             * Sport Path
+             * @description Gendered sport key, e.g. 'mens-soccer'.
+             */
+            sport_path?: string | null;
         };
         /**
          * TeamSeasonDocument
@@ -10019,6 +12048,11 @@ export interface components {
              * @description The calendar year the season ends in, its championship year: a fall sport (soccer, football, women's volleyball, field hockey) is the fall it is played in, so '2025' is fall 2025; a winter or academic-year sport (basketball, ice hockey, swimming and diving, tennis, golf) is labelled by the year the school year ends, so '2024' is the 2023-24 season; a spring sport (baseball, softball, lacrosse, men's volleyball) is that spring, so '2024' is spring 2024.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -10179,6 +12213,11 @@ export interface components {
              * @description Season by championship year: '2027' is 2026-27.
              */
             season?: string | null;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /** Sets */
             sets?: components["schemas"]["TennisMatchSet"][];
             side1: components["schemas"]["TennisMatchSide"];
@@ -10338,6 +12377,11 @@ export interface components {
              * @description The team season of the release: '2027' is 2026-27.
              */
             season: string;
+            /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
             /**
              * Team Id
              * @description The player's (or pair's) school.
@@ -10788,6 +12832,11 @@ export interface components {
              */
             season?: string | null;
             /**
+             * Season Label
+             * @description `season` as the sport reads it: '2026' for a fall or spring sport (soccer, football, volleyball, field hockey, baseball, softball, lacrosse), '2025-26' for a winter or academic-year sport (basketball, ice hockey, swimming and diving, track and field, golf, tennis). `season` stays the championship year. Null when `season` is.
+             */
+            season_label?: string | null;
+            /**
              * Source Team Id
              * @description Program the athlete competed for on the best result, when resolved.
              */
@@ -10851,6 +12900,8 @@ export interface components {
              * @description Origin team id.
              */
             from_team_id?: number | null;
+            /** @description The origin team. Null when `from_team_id` is. */
+            from_team_ref?: components["schemas"]["TeamRef"] | null;
             /** Id */
             id: number;
             /**
@@ -10881,6 +12932,8 @@ export interface components {
              * @description Destination team id.
              */
             to_team_id?: number | null;
+            /** @description The destination team. Null when `to_team_id` is. */
+            to_team_ref?: components["schemas"]["TeamRef"] | null;
         };
         /**
          * TransferListResponse
@@ -10934,6 +12987,8 @@ export interface components {
              * @description Origin team id, when resolved.
              */
             from_team_id?: number | null;
+            /** @description The origin team. Null when `from_team_id` is. */
+            from_team_ref?: components["schemas"]["TeamRef"] | null;
             /** Id */
             id?: number | null;
             /**
@@ -10959,6 +13014,8 @@ export interface components {
              * @description Destination team id, when resolved.
              */
             to_team_id?: number | null;
+            /** @description The destination team. Null when `to_team_id` is. */
+            to_team_ref?: components["schemas"]["TeamRef"] | null;
         };
         /**
          * VolleyballStats
@@ -11159,6 +13216,414 @@ export interface components {
             triple_doubles: number | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * WebhookDeliveryEntry
+         * @description One delivery of one event to one endpoint, with its retry state.
+         */
+        WebhookDeliveryEntry: {
+            /**
+             * Attempt Count
+             * @default 0
+             */
+            attempt_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivered At */
+            delivered_at?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             * @description The event it carries: the `id` of the envelope and the Magisterial-Webhook-Id header.
+             */
+            event_id: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Id
+             * @description The delivery's own id (not the event's).
+             */
+            id: number;
+            /** Last Attempt At */
+            last_attempt_at?: string | null;
+            /** Next Attempt At */
+            next_attempt_at?: string | null;
+            /**
+             * Replay Id
+             * @description Set when the delivery came from a replay: the id the replay returned.
+             */
+            replay_id?: string | null;
+            /** Response Status */
+            response_status?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "delivered" | "exhausted";
+        };
+        /**
+         * WebhookDeliveryPage
+         * @description Deliveries, newest first.
+         */
+        WebhookDeliveryPage: {
+            /** Data */
+            data: components["schemas"]["WebhookDeliveryEntry"][];
+            /**
+             * Has More
+             * @description True when another page is available.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Opaque cursor for the next page; null when there are no more results.
+             * @example eyJvZmZzZXQiOiAyNX0=
+             */
+            next_cursor?: string | null;
+        };
+        /**
+         * WebhookEndpointCreateRequest
+         * @description Register a webhook endpoint.
+         * @example {
+         *       "description": "Commitments to our CRM",
+         *       "event_types": [
+         *         "commitment.published",
+         *         "commitment.updated"
+         *       ],
+         *       "filters": {
+         *         "divisions": [
+         *           "D1"
+         *         ],
+         *         "sport_paths": [
+         *           "womens-soccer"
+         *         ]
+         *       },
+         *       "url": "https://hooks.example.com/magisterial"
+         *     }
+         */
+        WebhookEndpointCreateRequest: {
+            /**
+             * Description
+             * @description A note for yourself.
+             */
+            description?: string | null;
+            /**
+             * Event Types
+             * @description Event types the endpoint receives, e.g. 'commitment.updated' or 'player_movement.published'. The movement, commitment and portal supply types need a plan that includes them (the same rule as the console).
+             * @example [
+             *       "commitment.published",
+             *       "commitment.updated"
+             *     ]
+             */
+            event_types: string[];
+            /** @description Sport and division scope for movement, commitment and portal supply events. */
+            filters?: components["schemas"]["WebhookFilters"] | null;
+            /**
+             * Url
+             * @description Where deliveries are POSTed. Must be https and resolve to a public address.
+             * @example https://hooks.example.com/magisterial
+             */
+            url: string;
+        };
+        /**
+         * WebhookEndpointCreated
+         * @description A newly registered endpoint, with its signing secret.
+         */
+        WebhookEndpointCreated: {
+            /**
+             * Consecutive Failures
+             * @default 0
+             */
+            consecutive_failures: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Disabled At */
+            disabled_at?: string | null;
+            /**
+             * Enabled
+             * @description false when paused, or disabled after repeated failures.
+             */
+            enabled: boolean;
+            /** Event Types */
+            event_types: string[];
+            filters?: components["schemas"]["WebhookFilters"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /**
+             * Previous Secret Expires At
+             * @description When the secret a rotation replaced stops signing; null when no overlap is open.
+             */
+            previous_secret_expires_at?: string | null;
+            /**
+             * Project Id
+             * @description The project the endpoint is in (the project of the key that created it); null is Default.
+             */
+            project_id?: string | null;
+            /**
+             * Secret
+             * @description The signing secret. Shown here once: store it now.
+             * @example whsec_4f1c...
+             */
+            secret: string;
+            /**
+             * Status
+             * @description 'auto_disabled': turned off after repeated failed deliveries.
+             * @enum {string}
+             */
+            status: "enabled" | "disabled" | "auto_disabled";
+            /** Url */
+            url: string;
+        };
+        /**
+         * WebhookEndpointDeleted
+         * @description Acknowledgement for DELETE /v1/webhook-endpoints/{id}.
+         */
+        WebhookEndpointDeleted: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
+         * WebhookEndpointEntry
+         * @description A webhook endpoint. The signing secret is never part of it: it is shown once, when the
+         *     endpoint is created or its secret rotated.
+         */
+        WebhookEndpointEntry: {
+            /**
+             * Consecutive Failures
+             * @default 0
+             */
+            consecutive_failures: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Disabled At */
+            disabled_at?: string | null;
+            /**
+             * Enabled
+             * @description false when paused, or disabled after repeated failures.
+             */
+            enabled: boolean;
+            /** Event Types */
+            event_types: string[];
+            filters?: components["schemas"]["WebhookFilters"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /**
+             * Previous Secret Expires At
+             * @description When the secret a rotation replaced stops signing; null when no overlap is open.
+             */
+            previous_secret_expires_at?: string | null;
+            /**
+             * Project Id
+             * @description The project the endpoint is in (the project of the key that created it); null is Default.
+             */
+            project_id?: string | null;
+            /**
+             * Status
+             * @description 'auto_disabled': turned off after repeated failed deliveries.
+             * @enum {string}
+             */
+            status: "enabled" | "disabled" | "auto_disabled";
+            /** Url */
+            url: string;
+        };
+        /**
+         * WebhookEndpointList
+         * @description Your endpoints, newest first. An account holds at most 10 per person, so the list is one page.
+         */
+        WebhookEndpointList: {
+            /** Data */
+            data: components["schemas"]["WebhookEndpointEntry"][];
+        };
+        /**
+         * WebhookEndpointUpdateRequest
+         * @description Change an endpoint. Send only what changes; `filters: null` clears the scope.
+         * @example {
+         *       "enabled": false
+         *     }
+         */
+        WebhookEndpointUpdateRequest: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Enabled
+             * @description false pauses deliveries; true resumes them, and re-enabling an endpoint that was disabled after repeated failures resets its failure count.
+             */
+            enabled?: boolean | null;
+            /**
+             * Event Types
+             * @description Event types the endpoint receives, e.g. 'commitment.updated' or 'player_movement.published'. The movement, commitment and portal supply types need a plan that includes them (the same rule as the console).
+             */
+            event_types?: string[] | null;
+            /** @description Sent as null, clears the scope; left out, keeps it. */
+            filters?: components["schemas"]["WebhookFilters"] | null;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * WebhookFilters
+         * @description Narrows the movement, commitment and portal supply events an endpoint
+         *     receives. An absent or empty list means every sport, or every division.
+         */
+        WebhookFilters: {
+            /**
+             * Divisions
+             * @description Divisions such as 'D1' or 'D3'.
+             * @example [
+             *       "D1",
+             *       "D2"
+             *     ]
+             */
+            divisions?: string[] | null;
+            /**
+             * Sport Paths
+             * @description Sport paths such as 'womens-soccer' (see /v1/sports).
+             * @example [
+             *       "womens-soccer",
+             *       "mens-soccer"
+             *     ]
+             */
+            sport_paths?: string[] | null;
+        };
+        /**
+         * WebhookReplayRequest
+         * @description Re-deliver events from the change log (GET /v1/events) to this endpoint.
+         * @example {
+         *       "after": 1042,
+         *       "limit": 100,
+         *       "types": [
+         *         "commitment.*"
+         *       ]
+         *     }
+         */
+        WebhookReplayRequest: {
+            /**
+             * After
+             * @description Where to start: an event `seq`, or a cursor from GET /v1/events or a previous replay's `next_cursor`. Events after it are replayed. Omit to start from the oldest retained event.
+             * @example eyJzZXEiOiAxMDQyfQ==
+             */
+            after?: number | string | null;
+            /**
+             * Limit
+             * @description Most events to queue in this request.
+             * @default 100
+             */
+            limit: number;
+            /**
+             * Types
+             * @description Only these event types: exact types or families ('commitment.*'). Defaults to every type the endpoint subscribes to. alert.triggered and query.completed are not in the log and cannot be replayed.
+             */
+            types?: string[] | null;
+        };
+        /**
+         * WebhookReplayResult
+         * @description What a replay queued.
+         */
+        WebhookReplayResult: {
+            /**
+             * Enqueued
+             * @description Events queued for delivery.
+             */
+            enqueued: number;
+            /**
+             * Event Ids
+             * @description The ids of those events, oldest first; each is delivered under its original id.
+             */
+            event_ids: string[];
+            /**
+             * Has More
+             * @description True when more matching events remain past this batch.
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Cursor
+             * @description Cursor after the last event queued (the `after` you sent when none matched). Send it as `after` to continue.
+             */
+            next_cursor?: string | null;
+            /**
+             * Replay Id
+             * Format: uuid
+             * @description Identifies this replay: set on each delivery it queued (`replay_id`) and sent as the Magisterial-Webhook-Replay header.
+             */
+            replay_id: string;
+        };
+        /**
+         * WebhookSecretRotateRequest
+         * @description Rotate an endpoint's signing secret.
+         * @example {
+         *       "overlap_seconds": 86400
+         *     }
+         */
+        WebhookSecretRotateRequest: {
+            /**
+             * Overlap Seconds
+             * @description How long the old secret keeps signing alongside the new one (deliveries then carry both signatures, so a receiver can switch without dropping events). 0 replaces it at once.
+             * @default 0
+             * @enum {integer}
+             */
+            overlap_seconds: 0 | 3600 | 86400 | 604800;
+        };
+        /** WebhookSecretRotated */
+        WebhookSecretRotated: {
+            /**
+             * Previous Secret Expires At
+             * @description When the old secret stops signing; null when it was replaced at once.
+             */
+            previous_secret_expires_at?: string | null;
+            /**
+             * Secret
+             * @description The new signing secret. Shown once.
+             */
+            secret: string;
+        };
+        /**
+         * WebhookTestRequest
+         * @description Send a test event to an endpoint.
+         * @example {
+         *       "event_type": "ping"
+         *     }
+         */
+        WebhookTestRequest: {
+            /**
+             * Event Type
+             * @description 'ping' (always allowed), or an event type the endpoint subscribes to: a sample event, flagged `"test": true`, is sent.
+             * @default ping
+             */
+            event_type: string;
         };
     };
     responses: never;
@@ -11820,7 +14285,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description ISO 8601 timestamp: only programs whose `changed_at` is at/after it. Pass the `checkpoint` of your previous poll. Omit it for every program in scope (the initial load). */
                 since?: string | null;
@@ -11861,6 +14326,82 @@ export interface operations {
             };
             /** @description Missing, malformed, or revoked API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_coach: {
+        parameters: {
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
+                division?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
+                gender?: string | null;
+                /** @description Enterprise: player id of a managed athlete who has authorized your account. Contact fields are then evaluated against that athlete's verified claim and the read is recorded in the athlete's access log. */
+                on_behalf_of?: number | null;
+            };
+            header?: never;
+            path: {
+                coach_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachDetail"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11948,6 +14489,7 @@ export interface operations {
                 /** @description 'first_reported_at' (default) or 'committed_on'; newest first. */
                 sort?: string;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -12213,7 +14755,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Case-insensitive name contains. */
                 q?: string | null;
@@ -12360,6 +14902,66 @@ export interface operations {
             };
         };
     };
+    get_game_completeness: {
+        parameters: {
+            query?: {
+                /** @description Only these sports, e.g. 'baseball'. Omit for every sport with games. One value, or several separated by commas (any of). */
+                sport?: string | null;
+                /** @description 'men' or 'women'. Omit for both. */
+                gender?: string | null;
+                /** @description Only these divisions. 'D1' also names football's D1-FBS and D1-FCS. Omit for every division plus the all-divisions rows (`division` null). One value, or several separated by commas (any of). */
+                division?: string | null;
+                /** @description Only these season labels, the year the season ends, e.g. '2026'. One value, or several separated by commas (any of). */
+                season?: string | null;
+                /** @description Rows per page. */
+                limit?: number;
+                /** @description `next_cursor` from the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameCompletenessPage"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     list_divisions: {
         parameters: {
             query?: {
@@ -12450,10 +15052,152 @@ export interface operations {
             };
         };
     };
+    list_events: {
+        parameters: {
+            query?: {
+                /** @description Cursor from the previous page's `next_cursor`. Omit it to read from the oldest retained event. */
+                after?: string | null;
+                /** @description Event types, comma-separated. Exact types ('commitment.updated') or a family ('player_movement.*'). Omit for every type your plan includes. */
+                types?: string | null;
+                /** @description Sport, e.g. 'soccer': both genders unless `gender` is given. One value, or several separated by commas (any of). */
+                sport?: string | null;
+                /** @description 'men' or 'women': that side of `sport`, or of every sport. */
+                gender?: string | null;
+                /** @description Division of the event, e.g. 'D3' or 'D1,D2'. 'D1' includes football's FBS and FCS. */
+                division?: string | null;
+                /** @description Events about these teams (either side of a move). One value, or several separated by commas (any of). */
+                team_id?: string | null;
+                /** @description Events about this person. */
+                person_id?: number | null;
+                limit?: number;
+                /** @description Long poll: seconds (0 to 30) to hold the request open when no event matches yet. It returns as soon as a matching event is recorded, or empty (with `next_cursor` unchanged) when the time is up. 0, the default, answers at once. A long poll is one request for rate limits, quota and billing. Each key may hold a few at once; past that the page is answered immediately with a `Retry-After` header. */
+                wait?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The cursor is older than the log's retention (180 days): events after it were deleted (cursor_expired). Re-sync from the resource endpoints, then poll without `after`. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventEntry"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     list_exports: {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -12677,7 +15421,7 @@ export interface operations {
             query?: {
                 /** @description Sport to scope the catalog to. */
                 sport?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -12814,11 +15558,11 @@ export interface operations {
                      *         "player": {
                      *           "soccer": [
                      *             "a",
-                     *             "a_per90",
                      *             "cbo",
                      *             "g",
-                     *             "g_a_per90",
-                     *             "g_per90"
+                     *             "ga",
+                     *             "gaa",
+                     *             "gp"
                      *           ]
                      *         },
                      *         "team": {
@@ -12942,7 +15686,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Only games these teams played, home or away. One value, or several separated by commas (any of). */
                 team_id?: string | null;
@@ -12992,13 +15736,14 @@ export interface operations {
                 away_score_min?: number | null;
                 /** @description Away score at most this. */
                 away_score_max?: number | null;
-                /** @description true: only games with a `boxscore_url`; false: only those without. */
+                /** @description true: only games we hold a box score for; false: only those we do not. It asks for the box score itself: some games have one and no `boxscore_url`, and a page can be linked before its box score is read. */
                 has_boxscore?: boolean | null;
                 /** @description game_date (default) | attendance | home_score | away_score. */
                 sort_by?: string | null;
                 /** @description 'ascending' or 'descending'. */
                 sort_order?: string;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -13056,12 +15801,12 @@ export interface operations {
     };
     get_game: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
-                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
-                division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional; defaults to the record's own division. Given, it is a division scope like the list endpoints take ('D1,NAIA,NJCAA-D1'), and a record outside it is a 404 that names the sport, gender and division it is in. */
+                division?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -13135,7 +15880,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description 'player' or 'team'. */
                 entity?: string;
@@ -13206,7 +15951,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description Season by championship year: '2027' is 2026-27. One value, or several separated by commas (any of). */
                 season?: string | null;
@@ -13281,7 +16026,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
             };
             header?: never;
@@ -13360,6 +16105,7 @@ export interface operations {
                 /** @description NCES ids: the 12-digit NCESSCH of a public school or the PPIN of a private one. One value, or several separated by commas (any of). */
                 nces_id?: string | null;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -13512,6 +16258,7 @@ export interface operations {
                 /** @description Feed tier: 'published' (curated, every plan), 'resolved' (identity resolution finished; Enterprise), or 'observed' (every non-dismissed event including pending ones; Enterprise). */
                 status?: string;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -13631,10 +16378,10 @@ export interface operations {
     };
     get_person: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -13674,6 +16421,15 @@ export interface operations {
             };
             /** @description No resource with that id in the requested scope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The person id was retired: its roster rows are no longer one person (person_retired). error.player_ids and error.coach_ids are the rows it held; error.person_ids the persons they belong to now, when several. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13812,12 +16568,12 @@ export interface operations {
     };
     get_player: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
-                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
-                division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional; defaults to the record's own division. Given, it is a division scope like the list endpoints take ('D1,NAIA,NJCAA-D1'), and a record outside it is a 404 that names the sport, gender and division it is in. */
+                division?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -13886,12 +16642,12 @@ export interface operations {
     };
     get_player_seasons: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
-                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
-                division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional; defaults to the record's own division. Given, it is a division scope like the list endpoints take ('D1,NAIA,NJCAA-D1'), and a record outside it is a 404 that names the sport, gender and division it is in. */
+                division?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -13960,12 +16716,12 @@ export interface operations {
     };
     get_player_times: {
         parameters: {
-            query: {
-                /** @description Sport scope: 'swimming-and-diving'. */
-                sport: string;
-                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
-                division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
+                /** @description Optional; defaults to the record's own division. Given, it is a division scope like the list endpoints take ('D1,NAIA,NJCAA-D1'), and a record outside it is a 404 that names the sport, gender and division it is in. */
+                division?: string | null;
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Event code(s), e.g. 'SCY-100-FR'. One value, or several separated by commas (any of). */
                 event?: string | null;
@@ -14042,125 +16798,6 @@ export interface operations {
             };
         };
     };
-    list_portal_entries: {
-        parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
-                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
-                division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
-                gender?: string | null;
-                /** @description NCAA record status: INC (active), REACT, WTH (withdrawn), SIG (signed), MAT (matriculated). One value, or several separated by commas (any of). */
-                status?: string | null;
-                /** @description Exclude these values (comma-separated). Rows with no value for the field are left out too. */
-                status_not?: string | null;
-                /** @description Portal cycle the entry belongs to, e.g. '2025-26'. One value, or several separated by commas (any of). */
-                year?: string | null;
-                /** @description Case-insensitive athlete name contains. */
-                q?: string | null;
-                /** @description School the athlete is leaving, exactly as the entry's `team`. One value, or several separated by commas (any of). */
-                team?: string | null;
-                /** @description Exclude these values (comma-separated). Rows with no value for the field are left out too. */
-                team_not?: string | null;
-                /** @description Conference of the school the athlete is leaving: the NCAA's name as on the entry ('Atlantic Coast Conference'), or the abbreviation our teams use for it ('ACC'). One value, or several separated by commas (any of). */
-                conference?: string | null;
-                /** @description Exclude these values (comma-separated). Rows with no value for the field are left out too. */
-                conference_not?: string | null;
-                /** @description true: graduate transfers only; false: the rest. */
-                is_grad_transfer?: boolean | null;
-                /** @description true: designated student-athletes only; false: the rest. */
-                designated_student_athlete?: boolean | null;
-                /** @description Only entries matched to these player ids. One value, or several separated by commas (any of). */
-                player_id?: string | null;
-                /** @description true: only entries matched to a roster player (`player_id` set); false: only unmatched. */
-                has_player?: boolean | null;
-                /** @description ISO date; entered the portal on/after this date. */
-                initiated_date_min?: string | null;
-                /** @description ISO date; entered the portal on/before this date. */
-                initiated_date_max?: string | null;
-                /** @description ISO 8601 — only entries first seen at/after this time. */
-                since?: string | null;
-                /** @description ISO 8601 — only entries first seen at/before this time. */
-                until?: string | null;
-                /** @description first_seen_at (default) | initiated_date | last_seen_at. */
-                sort_by?: string | null;
-                /** @description 'ascending' or 'descending'. */
-                sort_order?: string;
-                limit?: number;
-                cursor?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalPage"];
-                };
-            };
-            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description Missing, malformed, or revoked API key. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description API billing not enabled for this account, or the monthly budget is exhausted. */
-            402: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description Forbidden — e.g. account limit reached. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description The request failed validation; `error.fields` names each field. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
-                };
-            };
-            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
     list_portal_supply: {
         parameters: {
             query?: {
@@ -14183,6 +16820,7 @@ export interface operations {
                 /** @description Also return rows whose counts are all zero: programs the portal listed someone from earlier and no longer does. */
                 include_zero?: boolean;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -14483,6 +17121,88 @@ export interface operations {
             };
         };
     };
+    get_ranking: {
+        parameters: {
+            query: {
+                /** @description Sport scope, e.g. 'tennis'. */
+                sport: string;
+                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
+                division: string;
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
+                gender?: string | null;
+                /** @description Ranking system, e.g. 'RPI', 'NET', 'NPI', 'Coaches Poll', 'ITA', 'Clippd' or 'USCHO Poll'; case does not matter. GET /v1/rankings/releases lists the systems and releases held for a scope. */
+                ranking_system: string;
+                /** @description Championship year: '2026' is 2025-26 for a winter or spring sport and 2026-27 for a fall one. Omit it for the latest season. */
+                season?: string | null;
+                /** @description ISO date of a release. Omit it for the latest release (of the season, when `season` is given). */
+                release_date?: string | null;
+                /** @description Teams per page. The default reads any release whole. */
+                limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingPage"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No team release of that ranking system in scope (ranking_system_not_found, with the systems held in error.ranking_systems), or none for the season or release_date given (ranking_release_not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     list_ita_rankings: {
         parameters: {
             query: {
@@ -14490,13 +17210,13 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description 'singles' (players) or 'doubles' (pairs). */
                 type?: string;
                 /** @description Season by championship year: '2027' is 2026-27. Omit it for the latest. */
                 season?: string | null;
-                /** @description ISO date of a release in the season. Omit it for the latest release. */
+                /** @description ISO date of an individual release, as GET /v1/rankings/ita/releases lists them (the ITA's singles and doubles rankings come out on dates of their own, not the team ranking's). Omit it for the latest release. A date not held is a 404 naming the dates that are. */
                 release_date?: string | null;
                 /** @description Only entries of these teams. One value, or several separated by commas (any of). */
                 team_id?: string | null;
@@ -14518,6 +17238,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TennisRankingPage"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No ITA individual release in scope for the season or release_date given, or none held at all (ranking_release_not_found, with the release dates held for the season in error.release_dates). GET /v1/rankings/ita/releases lists them. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_ita_ranking_releases: {
+        parameters: {
+            query: {
+                /** @description Sport scope: 'tennis'. */
+                sport: string;
+                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
+                division: string;
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
+                gender?: string | null;
+                /** @description 'singles' (players) or 'doubles' (pairs). */
+                type?: string;
+                /** @description Season by championship year: '2026' is 2025-26. One value, or several separated by commas (any of). */
+                season?: string | null;
+                /** @description true: only each season's final release; false: only the releases before it. */
+                is_final?: boolean | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItaRankingReleasePage"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_ranking_releases: {
+        parameters: {
+            query: {
+                /** @description Sport scope, e.g. 'tennis'. */
+                sport: string;
+                /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
+                division: string;
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
+                gender?: string | null;
+                /** @description Ranking system, e.g. 'RPI' or 'Coaches Poll'; case does not matter. One value, or several separated by commas (any of). */
+                ranking_system?: string | null;
+                /** @description Championship year, e.g. '2026'. One value, or several separated by commas (any of). */
+                season?: string | null;
+                /** @description true: only each season's final release; false: only the releases before it. */
+                is_final?: boolean | null;
+                limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingReleasePage"];
                 };
             };
             /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
@@ -14643,7 +17515,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -14805,6 +17677,7 @@ export interface operations {
                 /** @description Only schools with a program in this region. An association's region, e.g. 'NJCAA Region IV'; 'Region IV', 'Region 4' and 'NJCAA Region 4' name the same one. Only NJCAA and NCCAA teams have a region. GET /v1/regions lists them. One value, or several separated by commas (any of). */
                 region?: string | null;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -15014,7 +17887,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description Season by championship year: '2027' is 2026-27. One value, or several separated by commas (any of). */
                 season?: string | null;
@@ -15091,7 +17964,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
             };
             header?: never;
@@ -15165,7 +18038,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description Event code(s), e.g. 'SCY-100-FR' or 'DIVE-3M-11'; the meet's events are in GET /v1/swim/meets/{meet_id}. One value, or several separated by commas (any of). */
                 event?: string | null;
@@ -15246,11 +18119,11 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description 'men' or 'women'. Required for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf). Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Case-insensitive team name contains. */
                 q?: string | null;
-                /** @description Identity-aware whole school name or alias. Partial/typo candidates appear in school_resolutions; choose IDs for subsequent requests. name and q retain literal matching. */
+                /** @description School name or alias. Part of a name ('Boston') lists every program in scope it matches; school_resolutions says which. Choose IDs for subsequent requests. name and q retain literal matching. */
                 school?: string | null;
                 /** @description Exact team name. One value, or several separated by commas (any of). */
                 name?: string | null;
@@ -15287,6 +18160,7 @@ export interface operations {
                 /** @description ISO 8601 timestamp; only teams whose coaching staff `freshness.changed_at` is at/after it (a staff change, or the program discontinued or reinstated). Teams with no `changed_at` are left out. Leave `status` at 'all' so discontinued programs are listed. To sync a coach directory, GET /v1/coaches/changes returns the changed staffs themselves. */
                 coaches_changed_since?: string | null;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -15344,12 +18218,12 @@ export interface operations {
     };
     get_team: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
                 /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
                 division?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
             };
             header?: never;
@@ -15418,12 +18292,12 @@ export interface operations {
     };
     get_team_coaches: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
                 /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
                 division?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Season to return (championship year, e.g. '2025'); defaults to the latest held. */
                 season?: string | null;
@@ -15437,6 +18311,10 @@ export interface operations {
                 staff_category?: string | null;
                 /** @description Enterprise: player id of a managed athlete who has authorized your account. Contact fields are then evaluated against that athlete's verified claim and the read is recorded in the athlete's access log. */
                 on_behalf_of?: number | null;
+                /** @description Coaches per page. Omit it to read the whole staff in one response; with it, `next_cursor` continues the list. */
+                limit?: number | null;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -15504,12 +18382,12 @@ export interface operations {
     };
     get_team_postseason: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
                 /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
                 division?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Team season, e.g. '2025'. One value, or several separated by commas (any of). */
                 season?: string | null;
@@ -15582,12 +18460,12 @@ export interface operations {
     };
     get_team_rankings: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'volleyball'. */
-                sport: string;
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
                 /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
                 division?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
                 /** @description Team season, e.g. '2025'. One value, or several separated by commas (any of). */
                 season?: string | null;
@@ -15660,14 +18538,14 @@ export interface operations {
     };
     get_team_roster: {
         parameters: {
-            query: {
-                /** @description Sport scope, e.g. 'soccer'. */
-                sport: string;
+            query?: {
+                /** @description Optional; defaults to the record's own sport, e.g. 'soccer'. Given, the record must be in it: one in another sport is a 404 that names its sport, gender and division. */
+                sport?: string | null;
                 /** @description Optional. Omit it to read the team in its own current division. Given, it is a division scope like the list endpoints take, and a team outside it is a 404 whose error names the division the team is in (error.division). */
                 division?: string | null;
-                /** @description 'men' or 'women'. Defaults to 'men' for a sport with both (soccer, basketball, volleyball, lacrosse, track-and-field, ice-hockey, tennis, swimming-and-diving, golf), so pass 'women' for the women's side; ignored for single-gender sports. */
+                /** @description Optional; defaults to the record's own gender, 'men' or 'women'. Given, the record must be on that side: one on the other is a 404 that names its scope. Ignored for single-gender sports. */
                 gender?: string | null;
-                /** @description Roster season (4-digit year, e.g. '2026'); defaults to the latest held. */
+                /** @description Roster season (4-digit year, e.g. '2026'); defaults to the season of the team's current roster (`latest_season`). */
                 season?: string | null;
                 /** @description Case-insensitive player name contains. */
                 q?: string | null;
@@ -15699,7 +18577,10 @@ export interface operations {
                 is_verified?: boolean | null;
                 /** @description 'roster' (listed on a roster page or feed; the entries whose `membership_source` is null) or 'box_score'. One value, or several separated by commas (any of). */
                 membership_source?: string | null;
+                /** @description true: everyone who was on the team at any point of the season. Without it, the team's current roster holds only the athletes its roster source lists now. */
+                include_departed?: boolean;
                 limit?: number;
+                /** @description Opaque pagination cursor: pass the previous response's `next_cursor` to read the next page. A cursor names the last row you were served, so rows added or removed while you page never repeat or skip a row that was already there. It is good only for the endpoint, sort order and filters that issued it (anything else is a 400 `invalid_cursor`); `limit` may change between pages. Cursors issued before keyset paging keep working and are upgraded on the next page. */
                 cursor?: string | null;
             };
             header?: never;
@@ -15773,7 +18654,7 @@ export interface operations {
                 sport: string;
                 /** @description Comma-separated sport-valid division scope, e.g. 'D1,NAIA,NJCAA-D1'. */
                 division: string;
-                /** @description 'men' or 'women'. Defaults to 'men', so pass 'women' for the women's side. */
+                /** @description 'men' or 'women'. Required for a sport with both. Until 2027-03-07 an omitted gender reads the men's side and the response carries Deprecation and Sunset headers; from that date it is a 400 `gender_required`. */
                 gender?: string | null;
                 /** @description Only matches these players played in (either side, singles or doubles). One value, or several separated by commas (any of). */
                 player_id?: string | null;
@@ -15848,6 +18729,10 @@ export interface operations {
     list_transfers: {
         parameters: {
             query?: {
+                /** @description Sport, e.g. 'soccer': both genders unless `gender` is given. One value, or several separated by commas (any of). */
+                sport?: string | null;
+                /** @description 'men' or 'women': that side of `sport`, or of every sport. */
+                gender?: string | null;
                 /** @description Full sport path, e.g. 'womens-volleyball'. One value, or several separated by commas (any of). */
                 sport_path?: string | null;
                 /** @description Division of either school, e.g. 'D3' or 'D1,D2': a transfer matches when its origin or its destination is in one of them. 'D1' includes football's FBS and FCS. */
@@ -15876,6 +18761,670 @@ export interface operations {
             };
             /** @description Missing, malformed, or revoked API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_webhook_endpoints: {
+        parameters: {
+            query?: {
+                /** @description 'all' (default), 'default' for endpoints in no project, or a project's id. */
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointList"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    create_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointCreated"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointEntry"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointDeleted"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    update_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointEntry"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_webhook_deliveries: {
+        parameters: {
+            query?: {
+                /** @description Only deliveries in this state. */
+                status?: string | null;
+                /** @description `next_cursor` of the previous page. */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryPage"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    replay_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookReplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookReplayResult"];
+                };
+            };
+            /** @description Invalid request — unknown sport/gender/division scope, bad cursor, or bad parameter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The endpoint is not enabled (endpoint_not_enabled). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The `after` cursor is older than the log's retention (180 days): cursor_expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    rotate_webhook_endpoint_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WebhookSecretRotateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecretRotated"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The request failed validation; `error.fields` names each field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiValidationErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded. See the X-RateLimit-* and Retry-After headers; a monthly quota 429 also carries X-Monthly-Quota-Limit, X-Monthly-Quota-Remaining and X-Monthly-Quota-Reset. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    test_webhook_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WebhookTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryEntry"];
+                };
+            };
+            /** @description Missing, malformed, or revoked API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The plan does not include API writes (plan_required), the key lacks the `webhooks.endpoint.manage` scope (capability_not_available), or the event types need a higher plan. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description No resource with that id in the requested scope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
